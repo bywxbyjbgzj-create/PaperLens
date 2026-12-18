@@ -1,0 +1,43 @@
+PaperLens · Community Edition
+Copyright (C) 2026 Topology and respective contributors
+Commercial licensing / 商业授权联系：bywxbyjb13224@gmail.com
+
+1. Community software / 开源软件
+PaperLens project code is offered under GNU AGPL version 3 only
+(SPDX-License-Identifier: AGPL-3.0-only). See LICENSE. Commercial use,
+paid distribution and support are permitted under its terms. This notice
+does not impose further restrictions. No warranty, to the extent permitted
+by law. See sections 15–17 of LICENSE.
+
+When distributing copies, follow sections 4–6, including the applicable
+notice, modification and Corresponding Source obligations. Under section
+13, if you modify the program and it supports remote interaction, prominently
+offer all users interacting with it remotely over a network free network
+access to the Corresponding Source of your version.
+
+自 1.7.1 起，本社区版项目代码采用 AGPL-3.0-only，允许合规商用及收费分发。
+本声明不撤销历史版本已授予的权利。旧版 MIT 声明保留在 LICENSE-MIT-legacy.txt，
+仅适用于原先按 MIT 提供的部分，不是新版整体的另一份开源许可。
+Earlier grants remain in effect for the materials to which they applied.
+See CHANGELOG in docs for changes and dates.
+
+2. Alternative commercial terms / 独立商业授权
+Contact Topology for separate written terms covering rights it controls.
+This is not a commercial license. No third-party exceptions are granted.
+In particular, PyMuPDF and MuPDF are supplied under AGPL in this build.
+See COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
+
+3. Branding / 品牌
+No trademark rights or endorsement are granted. Truthful attribution
+and mirroring unmodified releases are permitted. See TRADEMARK.md.
+
+4. Data / 数据
+CC BY-SA 4.0 applies to the starter pack contents identified in
+backend/app/builtin_packs.py, subject to upstream rights. It does not
+apply by default to personal, imported or mixed exports. Source-specific
+terms survive export. See THIRD-PARTY-NOTICES.md.
+
+5. Source and contributions / 源码与贡献
+See SOURCE.md and PaperLens-Source.zip in the installed resources folder.
+The release source archive alongside the installer also contains the PDF
+engine sources. See CONTRIBUTING.md and CLA.md for new submissions.

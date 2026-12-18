@@ -1,0 +1,55 @@
+# PaperLens — Local user data, databases, secrets & logs (NEVER commit!)
+backend/data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.log
+*.zip
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+desktop-settings.json
+window-state.json
+frontend_override/
+frontend_override.staging/
+frontend_override.bak/
+
+# Python virtualenvs & build artifacts
+backend/.venv/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+backend/build/
+backend/dist/
+*.spec
+
+# Node / Vite / Electron build outputs
+node_modules/
+frontend/node_modules/
+frontend/dist/
+desktop/node_modules/
+release/
+.deploy-backup/
+*.exe
+*.blockmap
+*.dmg
+*.AppImage
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+.dsh-meow/
+acl-recovery/
+backend/tests/.tmp_*/

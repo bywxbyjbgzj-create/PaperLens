@@ -1,0 +1,37 @@
+# PaperLens 1.8.2 · 对应源码与构建 / Corresponding Source
+
+**获取源码**　请在安装包同一下载位置免费下载 `PaperLens-Source-1.8.2.zip`。其中包含本版本项目源文件、构建脚本、锁文件、许可文本及 vendor/ 下两份 PDF 引擎上游源码。安装后也可在设置中点“许可与源码”，打开 resources 目录内的 PaperLens-Source.zip（不重复存放这两份上游压缩包）。获取遇到问题请联系 [Topology](mailto:bywxbyjb13224@gmail.com)。
+
+Download **PaperLens-Source-1.8.2.zip** beside the installer at no additional charge. It includes the project, scripts, version records and both PDF sources below. The copy inside the installed resources folder omits only these upstream archives.
+
+| 上游源码 | SHA-256 |
+| --- | --- |
+| [PyMuPDF 2.2](https://files.pythonhosted.org/packages/a9/c5/25a5e7d63224bece0196207ab3e8f300abcd079051a79447be370d387e02/pymupdf-2.2.tar.gz) | 593ad37f814496e359dea5c4d7532856842988bf35320cb3e25d03e9438ae236 |
+| [MuPDF 1.28.6](https://mupdf.com/downloads/archive/mupdf-1.28.6-source.tar.gz) | dc85000640a45d90ca9b77b061f6ca67cce0c4d4fbecf8819647baf573eef101 |
+
+本构建使用 PyPI 发布的 PyMuPDF，未修改这两份上游组件。若需自行构建引擎，解包 PyMuPDF 源码，将 MuPDF 源码压缩包原样复制为其根目录 mupdf.tgz，按其中 setup.py 的构建说明安装所需 Visual Studio C++ 工具和 SWIG 后构建。上游许可和第三方声明保留在相应源码包中。
+
+## Windows x64 构建
+
+建议使用 Python 3.14、Node.js 22 或更高版本及 PowerShell 7。在解压的源码根目录执行以下命令。首次构建需要联网下载依赖。打包脚本优先使用 vendor/ 或 release/ 下校验通过的上游源码，否则从上表下载。Conda 环境应保留运行库包缓存的 info/licenses。
+
+```powershell
+python -m venv backend\.venv
+$py = ".\backend\.venv\Scripts\python.exe"
+if (Test-Path backend\requirements-build.txt) {
+    & $py -m pip install -r backend\requirements.txt -r backend\requirements-build.txt
+} else {
+    & $py -m pip install -r backend\requirements.txt pymupdf==2.2 pyinstaller
+}
+npm ci --prefix frontend
+npm ci --prefix desktop
+.\build_desktop.ps1
+```
+
+backend/requirements-build.txt 在发行源码包中记录本次构建识别的 Python 组件版本。前端与桌面依赖由各自的 package-lock.json 记录。第三方许可汇总见 THIRD-PARTY-LICENSES.txt。更换运行时或依赖须重新核对版本、来源和许可。
+
+## 发布检查
+
+- 从同一次构建取用安装包和完整源码包，核对 SHA-256 和版本，在同一下载位置并列提供，保持源码可用。不要仅发布安装包或用主分支链接替代对应版本。
+- 在干净环境检查安装包内的 NOTICE、LICENSE、商业授权页、许可汇总及项目源码。检查源码包不含数据库、密钥、用户文件、缓存或私有素材。
+- 如修改软件并提供远程网络交互，另按 AGPL 第 13 条向相关用户显著提供该修改版的对应源码下载入口。

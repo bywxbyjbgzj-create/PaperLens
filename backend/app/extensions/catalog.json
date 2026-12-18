@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 2,
+  "categories": [
+    {
+      "id": "general",
+      "name": "通用科研",
+      "nameEn": "Research methods"
+    },
+    {
+      "id": "Math",
+      "name": "数学与统计",
+      "nameEn": "Mathematics & statistics"
+    },
+    {
+      "id": "physics",
+      "name": "物理学",
+      "nameEn": "Physics"
+    },
+    {
+      "id": "chemistry",
+      "name": "化学",
+      "nameEn": "Chemistry"
+    },
+    {
+      "id": "Biology",
+      "name": "生物科学",
+      "nameEn": "Biology"
+    },
+    {
+      "id": "medicine",
+      "name": "医学与健康",
+      "nameEn": "Medicine & health"
+    },
+    {
+      "id": "cs",
+      "name": "计算机科学",
+      "nameEn": "Computer science"
+    },
+    {
+      "id": "AI",
+      "name": "人工智能",
+      "nameEn": "Artificial intelligence"
+    },
+    {
+      "id": "electronics",
+      "name": "电子与信息",
+      "nameEn": "Electronics"
+    },
+    {
+      "id": "automation",
+      "name": "电气与自动化",
+      "nameEn": "Electrical & automation"
+    },
+    {
+      "id": "mechanical",
+      "name": "机械工程",
+      "nameEn": "Mechanical engineering"
+    },
+    {
+      "id": "materials",
+      "name": "材料科学",
+      "nameEn": "Materials science"
+    },
+    {
+      "id": "civil",
+      "name": "土木与建筑",
+      "nameEn": "Civil engineering"
+    },
+    {
+      "id": "earth",
+      "name": "地球与环境",
+      "nameEn": "Earth & environment"
+    },
+    {
+      "id": "aerospace",
+      "name": "航空航天与天文",
+      "nameEn": "Aerospace & astronomy"
+    },
+    {
+      "id": "agriculture",
+      "name": "农业与食品",
+      "nameEn": "Agriculture & food"
+    },
+    {
+      "id": "energy",
+      "name": "能源与动力",
+      "nameEn": "Energy"
+    },
+    {
+      "id": "economics",
+      "name": "经济与管理",
+      "nameEn": "Economics & management"
+    },
+    {
+      "id": "psychology",
+      "name": "心理与教育",
+      "nameEn": "Psychology & education"
+    },
+    {
+      "id": "social",
+      "name": "人文与社会",
+      "nameEn": "Humanities & society"
+    },
+    {
+      "id": "nlp",
+      "name": "语言模型",
+      "nameEn": "Language models",
+      "parentId": "AI"
+    },
+    {
+      "id": "vision",
+      "name": "计算机视觉",
+      "nameEn": "Computer vision",
+      "parentId": "AI"
+    },
+    {
+      "id": "optimization",
+      "name": "分析与优化",
+      "nameEn": "Analysis & optimization",
+      "parentId": "Math"
+    },
+    {
+      "id": "probability",
+      "name": "概率与统计",
+      "nameEn": "Probability & statistics",
+      "parentId": "Math"
+    },
+    {
+      "id": "molecular",
+      "name": "分子生物学",
+      "nameEn": "Molecular biology",
+      "parentId": "Biology"
+    },
+    {
+      "id": "structural",
+      "name": "结构生物学",
+      "nameEn": "Structural biology",
+      "parentId": "Biology"
+    }
+  ],
+  "packs": [
+    {
+      "id": "pack-ai-llm",
+      "categories": [
+        "AI",
+        "nlp"
+      ],
+      "sha256": "d66b73248e8db1dc2b5aa83cfd097d545bf9449432540bb54b833808da191c09"
+    },
+    {
+      "id": "pack-ai-cv-ir",
+      "categories": [
+        "AI",
+        "vision"
+      ],
+      "sha256": "86128dbac25e200cf6ebdbd9d3e6dfcfbda3dda0eeb87dec921de661c6886b2e"
+    },
+    {
+      "id": "pack-math-analysis-opt",
+      "categories": [
+        "Math",
+        "optimization"
+      ],
+      "sha256": "e0a3b402579d29af3cf6dd0a7d9632d84fcb74755d052d64de8fca434e982967"
+    },
+    {
+      "id": "pack-math-prob-info",
+      "categories": [
+        "Math",
+        "probability"
+      ],
+      "sha256": "33485f4c45319352596aa5c60b9925a1b8cd38d5fc35cadeac7963fced3d9aad"
+    },
+    {
+      "id": "pack-bio-mol-genomics",
+      "categories": [
+        "Biology",
+        "molecular"
+      ],
+      "sha256": "12663906e17c85c00a7f4cbe15130fc0c1ef8a3e7335c5a194031f8d325544b3"
+    },
+    {
+      "id": "pack-bio-struct-comp",
+      "categories": [
+        "Biology",
+        "structural"
+      ],
+      "sha256": "d8a530c78c0b356b21363344193f5f9e10877278a5ee882def619ac168250465"
+    }
+  ]
+}

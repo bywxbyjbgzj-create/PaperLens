@@ -1,0 +1,196 @@
+"""Local-first secret encryption & redaction utilities for PaperLens.
+
+On Windows, API keys are encrypted at rest via the OS-native DPAPI
+(`CryptProtectData` / `CryptUnprotectData` bound to the current Windows user
+account) using only the Python standard library `ctypes` module so PyInstaller
+needs zero extra native dependencies.
+
+Legacy plaintext secrets stored by earlier PaperLens versions are transparently
+readable and automatically migrated to `dpapi:v1:` ciphertext on startup/save.
+If a database file is copied to a different Windows user or machine, DPAPI
+decryption safely returns `""` instead of crashing or exposing raw ciphertext.
+"""
+
+from __future__ import annotations
+
+import base64
+import ctypes
+import ctypes.wintypes as wintypes
+import re
+import sys
+
+ENCRYPTED_PREFIX = "dpapi:v1:"
+_CRYPTPROTECT_UI_FORBIDDEN = 0x01
+_LOCAL_DUMMY_KEYS = {"ollama", "local", "none"}
+
+_SECRET_TEXT_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\bsk-[A-Za-z0-9_-]{10,}\b"), "sk-[REDACTED]"),
+    (re.compile(r"(?i)(Bearer\s+)[A-Za-z0-9._-]{12,}"), r"\1[REDACTED]"),
+    (re.compile(r"(?i)(Zotero-API-Key['\":\s=]+)[A-Za-z0-9_-]{8,}"), r"\1[REDACTED]"),
+    (re.compile(r"(?i)(/keys/)[A-Za-z0-9_-]{10,}"), r"\1[REDACTED]"),
+    (re.compile(r"(?i)(api[_-]?key['\":\s=]+)[A-Za-z0-9_-]{12,}"), r"\1[REDACTED]"),
+]
+
+
+class _DATA_BLOB(ctypes.Structure):
+    _fields_ = [
+        ("cbData", wintypes.DWORD),
+        ("pbData", ctypes.POINTER(ctypes.c_byte)),
+    ]
+
+
+def _dpapi_encrypt_bytes(data: bytes) -> bytes | None:
+    if sys.platform != "win32" or not data:
+        return None
+    try:
+        crypt32 = ctypes.windll.crypt32
+        kernel32 = ctypes.windll.kernel32
+        buf = ctypes.create_string_buffer(data, len(data))
+        in_blob = _DATA_BLOB(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_byte)))
+        out_blob = _DATA_BLOB()
+        ok = crypt32.CryptProtectData(
+            ctypes.byref(in_blob),
+            "PaperLens API Key",
+            None,
+            None,
+            None,
+            _CRYPTPROTECT_UI_FORBIDDEN,
+            ctypes.byref(out_blob),
+        )
+        if not ok:
+            return None
+        try:
+            return ctypes.string_at(out_blob.pbData, out_blob.cbData)
+        finally:
+            kernel32.LocalFree(out_blob.pbData)
+    except Exception:
+        return None
+
+
+def _dpapi_decrypt_bytes(data: bytes) -> bytes | None:
+    if sys.platform != "win32" or not data:
+        return None
+    try:
+        crypt32 = ctypes.windll.crypt32
+        kernel32 = ctypes.windll.kernel32
+        buf = ctypes.create_string_buffer(data, len(data))
+        in_blob = _DATA_BLOB(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_byte)))
+        out_blob = _DATA_BLOB()
+        ok = crypt32.CryptUnprotectData(
+            ctypes.byref(in_blob),
+            None,
+            None,
+            None,
+            None,
+            _CRYPTPROTECT_UI_FORBIDDEN,
+            ctypes.byref(out_blob),
+        )
+        if not ok:
+            return None
+        try:
+            return ctypes.string_at(out_blob.pbData, out_blob.cbData)
+        finally:
+            kernel32.LocalFree(out_blob.pbData)
+    except Exception:
+        return None
+
+
+def is_dpapi_supported() -> bool:
+    if sys.platform != "win32":
+        return False
+    enc = _dpapi_encrypt_bytes(b"pl-probe")
+    if not enc:
+        return False
+    dec = _dpapi_decrypt_bytes(enc)
+    return dec == b"pl-probe"
+
+
+def is_encrypted_value(raw: str | None) -> bool:
+    return isinstance(raw, str) and raw.startswith(ENCRYPTED_PREFIX)
+
+
+def is_masked_placeholder(raw: str | None) -> bool:
+    s = (raw or "").strip()
+    return "••••" in s or "****" in s or "[REDACTED]" in s
+
+
+def encrypt_secret(plain: str | None) -> str:
+    s = (plain or "").strip()
+    if not s:
+        return ""
+    if s.lower() in _LOCAL_DUMMY_KEYS:
+        return s
+    if is_encrypted_value(s):
+        return s
+    cipher = _dpapi_encrypt_bytes(s.encode("utf-8"))
+    if cipher is None:
+        # Non-Windows fallback (or DPAPI unavailable): preserve trimmed secret
+        return s
+    return ENCRYPTED_PREFIX + base64.b64encode(cipher).decode("ascii")
+
+
+def decrypt_secret(stored: str | None) -> str:
+    s = (stored or "").strip()
+    if not s:
+        return ""
+    if not is_encrypted_value(s):
+        return s
+    b64 = s[len(ENCRYPTED_PREFIX) :]
+    try:
+        raw_bytes = base64.b64decode(b64.encode("ascii"))
+    except Exception:
+        return ""
+    plain_bytes = _dpapi_decrypt_bytes(raw_bytes)
+    if plain_bytes is None:
+        return ""
+    try:
+        return plain_bytes.decode("utf-8")
+    except Exception:
+        return ""
+
+
+def encrypt_header_value(plain: str | None) -> str:
+    """Encrypt a custom HTTP header value.
+
+    Unlike :func:`encrypt_secret`, values that happen to look like local dummy
+    API keys (``ollama`` / ``local`` / ``none``) are still protected. The result
+    shares the ``dpapi:v1:`` prefix and is readable by :func:`decrypt_secret`.
+    """
+    s = (plain or "").strip()
+    if not s:
+        return ""
+    if is_encrypted_value(s):
+        return s
+    cipher = _dpapi_encrypt_bytes(s.encode("utf-8"))
+    if cipher is None:
+        return s
+    return ENCRYPTED_PREFIX + base64.b64encode(cipher).decode("ascii")
+
+
+def mask_secret(plain: str | None) -> str:
+    s = (plain or "").strip()
+    if not s:
+        return ""
+    if s.lower() in _LOCAL_DUMMY_KEYS:
+        return s
+    if len(s) <= 6:
+        return "••••"
+    if s.startswith("sk-") and len(s) >= 10:
+        return f"sk-••••{s[-4:]}"
+    if len(s) <= 10:
+        return f"{s[:2]}••••{s[-2:]}"
+    return f"{s[:3]}••••{s[-4:]}"
+
+
+def redact_secret_text(text: str | None, extra_secrets: list[str] | None = None) -> str:
+    out = str(text or "")
+    if not out:
+        return ""
+    if extra_secrets:
+        for sec in extra_secrets:
+            s = (sec or "").strip()
+            if len(s) >= 8 and s.lower() not in _LOCAL_DUMMY_KEYS:
+                out = out.replace(s, "[REDACTED]")
+    for pat, repl in _SECRET_TEXT_PATTERNS:
+        out = pat.sub(repl, out)
+    return out

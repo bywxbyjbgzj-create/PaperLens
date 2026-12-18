@@ -1,0 +1,346 @@
+{
+  "id": "pl-physics-basic",
+  "name": "基础物理量（试用）",
+  "schemaVersion": 2,
+  "type": "term-pack",
+  "categories": [
+    "physics"
+  ],
+  "domain": "physics",
+  "version": "0.1.0",
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "licensing": {
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "QUDT v3.5.5 · QUDT.org (Ralph Hodgson, Steve Ray) · https://raw.githubusercontent.com/qudt/qudt-public-repo/v3.5.5/src/main/rdf/vocab/quantitykinds/VOCAB_QUDT-QUANTITY-KINDS-ALL.ttl · CC BY 4.0 · 选编原库中英文标签，自编中文简释。非官方版本。"
+  },
+  "terms": [
+    {
+      "id": "pl-physics-basic-acceleration",
+      "termEn": "Acceleration",
+      "termZh": "加速度",
+      "briefDef": "速度矢量对时间的变化率。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Acceleration",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-angularvelocity",
+      "termEn": "Angular Velocity",
+      "termZh": "角速度",
+      "briefDef": "描述转动快慢及转轴方向的矢量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/AngularVelocity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-angularacceleration",
+      "termEn": "Angular Acceleration",
+      "termZh": "角加速度",
+      "briefDef": "角速度对时间的变化率。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/AngularAcceleration",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-angularfrequency",
+      "termEn": "Angular Frequency",
+      "termZh": "角频率",
+      "briefDef": "周期运动的相位随时间变化的速率，等于频率乘以两倍圆周率。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/AngularFrequency",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-frequency",
+      "termEn": "Frequency",
+      "termZh": "频率",
+      "briefDef": "单位时间内某一事件重复发生的次数。对周期现象，频率等于周期的倒数。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Frequency",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-wavelength",
+      "termEn": "Wavelength",
+      "termZh": "波长",
+      "briefDef": "固定时刻沿波的传播方向，相位相差一个完整周期的两点之间的距离。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Wavelength",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-velocity",
+      "termEn": "Velocity",
+      "termZh": "速度",
+      "briefDef": "位置矢量对时间的变化率。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Velocity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-momentum",
+      "termEn": "Momentum",
+      "termZh": "动量",
+      "briefDef": "经典力学中等于物体质量与速度的乘积。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Momentum",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-torque",
+      "termEn": "Torque",
+      "termZh": "转矩",
+      "briefDef": "描述力使物体绕指定点或轴转动的作用。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Torque",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-kineticenergy",
+      "termEn": "Kinetic Energy",
+      "termZh": "动能",
+      "briefDef": "物体因运动而具有的能量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/KineticEnergy",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-potentialenergy",
+      "termEn": "Potential Energy",
+      "termZh": "势能",
+      "briefDef": "系统因在保守相互作用下所处的构型而具有的能量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/PotentialEnergy",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-heatcapacity",
+      "termEn": "Heat Capacity",
+      "termZh": "热容",
+      "briefDef": "给定过程下系统吸收的微小热量与相应温度变化之比。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/HeatCapacity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-thermodynamictemperature",
+      "termEn": "Thermodynamic Temperature",
+      "termZh": "热力学温度",
+      "briefDef": "以绝对零度为起点的温度，国际单位为开尔文。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ThermodynamicTemperature",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-enthalpy",
+      "termEn": "Enthalpy",
+      "termZh": "焓",
+      "briefDef": "系统的内能与压强和体积乘积之和。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Enthalpy",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-entropy",
+      "termEn": "Entropy",
+      "termZh": "熵",
+      "briefDef": "表征热力学状态的量，可逆过程中的微小熵变等于吸收的微小热量除以绝对温度。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Entropy",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-refractiveindex",
+      "termEn": "Refractive Index",
+      "termZh": "折射率",
+      "briefDef": "真空光速与光在介质中相速度之比。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/RefractiveIndex",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-surfacetension",
+      "termEn": "Surface Tension",
+      "termZh": "表面张力",
+      "briefDef": "沿液体表面作用于单位长度分界线上的切向力的大小。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/SurfaceTension",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-basic-amountofsubstance",
+      "termEn": "Amount of Substance",
+      "termZh": "物质的量",
+      "briefDef": "表示指定基本单元数目的物理量，国际单位为摩尔。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/AmountOfSubstance",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,312 @@
+{
+  "id": "pl-ai-basic",
+  "name": "机器学习基础（试用）",
+  "schemaVersion": 2,
+  "type": "term-pack",
+  "categories": [
+    "AI"
+  ],
+  "domain": "AI",
+  "version": "0.1.0",
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "licensing": {
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "AIO 2026-07-22 · Christopher J. Mungall, J. Harry Caufield, Marcin P. Joachimiak, Mark A. Miller · https://raw.githubusercontent.com/berkeleybop/artificial-intelligence-ontology/397851c547d1c4d8f06ef184f63c1d40bc86937a/aio-base.json · CC BY 4.0 · 选编英文标签，补译中文并自编简释，规范空格。非官方版本。"
+  },
+  "terms": [
+    {
+      "id": "pl-ai-basic-activelearning",
+      "termEn": "Active Learning",
+      "termZh": "主动学习",
+      "briefDef": "模型选择最有信息价值的样本，请求标注后继续训练。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/ActiveLearning",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-artificialneuralnetwork",
+      "termEn": "Artificial Neural Network",
+      "termZh": "人工神经网络",
+      "briefDef": "由相互连接的计算单元组成，通过调整参数学习输入与输出之间的关系。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/ArtificialNeuralNetwork",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-supervisedlearning",
+      "termEn": "Supervised Learning",
+      "termZh": "监督学习",
+      "briefDef": "利用带有目标标签的样本学习预测规则。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/SupervisedLearning",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-unsupervisedlearning",
+      "termEn": "Unsupervised Learning",
+      "termZh": "无监督学习",
+      "briefDef": "在没有目标标签的情况下发现数据中的结构。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/UnsupervisedLearning",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-reinforcementlearning",
+      "termEn": "Reinforcement Learning",
+      "termZh": "强化学习",
+      "briefDef": "智能体通过与环境交互学习策略，以提高累积奖励。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/ReinforcementLearning",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-transferlearning",
+      "termEn": "Transfer Learning",
+      "termZh": "迁移学习",
+      "briefDef": "将一个任务或领域中学到的知识用于另一个任务或领域。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/TransferLearning",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-federatedlearning",
+      "termEn": "Federated Learning",
+      "termZh": "联邦学习",
+      "briefDef": "多方保留本地训练数据，通过交换模型更新等信息协作训练。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/FederatedLearning",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-recurrentneuralnetwork",
+      "termEn": "Recurrent Neural Network",
+      "termZh": "循环神经网络",
+      "briefDef": "通过循环连接传递历史状态，常用于处理序列数据。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/RecurrentNeuralNetwork",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-generativeadversarialnetwork",
+      "termEn": "Generative Adversarial Network",
+      "termZh": "生成对抗网络",
+      "briefDef": "通过生成器与判别器之间的对抗训练学习生成样本。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/GenerativeAdversarialNetwork",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-graphconvolutionalnetwork",
+      "termEn": "Graph Convolutional Network",
+      "termZh": "图卷积网络",
+      "briefDef": "利用图上的邻接关系聚合节点特征的神经网络。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/GraphConvolutionalNetwork",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-bayesiannetwork",
+      "termEn": "Bayesian Network",
+      "termZh": "贝叶斯网络",
+      "briefDef": "用有向无环图及局部条件概率描述联合概率分布的模型。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/BayesianNetwork",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-attentionlayer",
+      "termEn": "Attention Layer",
+      "termZh": "注意力层",
+      "briefDef": "根据查询与键的相关性确定权重，对对应的值进行加权汇总的网络层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/AttentionLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-dropoutlayer",
+      "termEn": "Dropout Layer",
+      "termZh": "随机失活层",
+      "briefDef": "训练时随机将部分输入分量置零，再将结果传给下一层，以降低过拟合风险。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/DropoutLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-batchnormalizationlayer",
+      "termEn": "Batch Normalization Layer",
+      "termZh": "批量归一化层",
+      "briefDef": "训练时利用小批量统计量归一化激活值，并可学习缩放和平移参数。",
+      "aliases": [
+        "BatchNormalization Layer"
+      ],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/BatchNormalizationLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-activationlayer",
+      "termEn": "Activation Layer",
+      "termZh": "激活层",
+      "briefDef": "对输入施加激活函数得到输出的网络层，常用于引入非线性。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/ActivationLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-basic-associationrulelearning",
+      "termEn": "Association Rule Learning",
+      "termZh": "关联规则学习",
+      "briefDef": "从数据中发现项目之间频繁共现等关联规则的方法。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/AssociationRuleLearning",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    }
+  ]
+}

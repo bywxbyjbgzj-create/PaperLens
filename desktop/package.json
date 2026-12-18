@@ -1,0 +1,117 @@
+{
+  "name": "paperlens-desktop",
+  "version": "1.8.2",
+  "description": "PaperLens Desktop — Local-First Academic Paper Reader, Terminology Hover & Zotero Workbench",
+  "author": "Topology",
+  "license": "AGPL-3.0-only",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^35.2.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.paperlens.desktop",
+    "productName": "PaperLens",
+    "copyright": "Copyright © 2026 Topology and contributors",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "../release",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "static_resolver.js",
+      "assets/**/*"
+    ],
+    "extraResources": [
+      { "from": "../backend/build/legal/PaperLens-Source.zip", "to": "PaperLens-Source.zip" },
+      { "from": "../backend/build/legal/THIRD-PARTY-LICENSES.txt", "to": "THIRD-PARTY-LICENSES.txt" },
+      { "from": "../LICENSE-MIT-legacy.txt", "to": "LICENSE-MIT-legacy.txt" },
+      { "from": "../COMMERCIAL.md", "to": "COMMERCIAL.md" },
+      { "from": "../TRADEMARK.md", "to": "TRADEMARK.md" },
+      { "from": "../CONTRIBUTING.md", "to": "CONTRIBUTING.md" },
+      { "from": "../CLA.md", "to": "CLA.md" },
+      { "from": "../SOURCE.md", "to": "SOURCE.md" },
+      {
+        "from": "../backend/dist/paperlens-backend",
+        "to": "backend",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "../frontend/dist",
+        "to": "frontend",
+        "filter": ["**/*"]
+      },
+      {
+        "from": "../docs/assets/selection-1.6.3.png",
+        "to": "docs/assets/selection-1.6.3.png"
+      },
+      {
+        "from": "../docs/assets/term-market-2.png",
+        "to": "docs/assets/term-market-2.png"
+      },
+      {
+        "from": "../docs/使用说明书.md",
+        "to": "docs/使用说明书.md"
+      },
+      {
+        "from": "../docs/术语包市场2.0.md",
+        "to": "docs/术语包市场2.0.md"
+      },
+      {
+        "from": "../README.md",
+        "to": "README.md"
+      },
+      {
+        "from": "../SECURITY.md",
+        "to": "SECURITY.md"
+      },
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE"
+      },
+      {
+        "from": "../NOTICE",
+        "to": "NOTICE"
+      },
+      {
+        "from": "../THIRD-PARTY-NOTICES.md",
+        "to": "THIRD-PARTY-NOTICES.md"
+      },
+      {
+        "from": "../docs/CHANGELOG.md",
+        "to": "docs/CHANGELOG.md"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "PaperLens",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "installerLanguages": ["zh_CN", "en_US"],
+      "language": "2052",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "PaperLens-Setup-${version}.exe"
+    }
+  }
+}

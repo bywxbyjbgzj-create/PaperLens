@@ -1,0 +1,238 @@
+{
+  "id": "pl-electronics-basic",
+  "name": "电磁与交流电路（试用）",
+  "schemaVersion": 2,
+  "type": "term-pack",
+  "categories": [
+    "electronics"
+  ],
+  "domain": "electronics",
+  "version": "0.1.0",
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "licensing": {
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "QUDT v3.5.5 · QUDT.org (Ralph Hodgson, Steve Ray) · https://raw.githubusercontent.com/qudt/qudt-public-repo/v3.5.5/src/main/rdf/vocab/quantitykinds/VOCAB_QUDT-QUANTITY-KINDS-ALL.ttl · CC BY 4.0 · 选编原库中英文标签，自编中文简释。非官方版本。"
+  },
+  "terms": [
+    {
+      "id": "pl-electronics-basic-electriccharge",
+      "termEn": "Electric Charge",
+      "termZh": "电荷",
+      "briefDef": "表征粒子或物体参与电磁相互作用的带电属性，单位为库仑。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ElectricCharge",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-basic-electriccurrent",
+      "termEn": "Electric Current",
+      "termZh": "电流",
+      "briefDef": "单位时间内通过指定截面的净电荷量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ElectricCurrent",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-basic-electriccurrentdensity",
+      "termEn": "Electric Current Density",
+      "termZh": "电流密度",
+      "briefDef": "描述电流在空间分布的矢量，其法向分量为单位面积通过的电流。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ElectricCurrentDensity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-basic-electricconductivity",
+      "termEn": "Electric Conductivity",
+      "termZh": "电导率",
+      "briefDef": "衡量材料导电能力的物理量，在各向同性欧姆介质中为电流密度与电场强度之比。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ElectricConductivity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-basic-electricdipolemoment",
+      "termEn": "Electric Dipole Moment",
+      "termZh": "电偶极矩",
+      "briefDef": "一对等量异号点电荷的电荷量绝对值与从负电荷指向正电荷的位移矢量的乘积。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ElectricDipoleMoment",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-basic-electricpower",
+      "termEn": "Electric Power",
+      "termZh": "电功率",
+      "briefDef": "单位时间内电能传递或转换的量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ElectricPower",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-basic-magneticflux",
+      "termEn": "Magnetic Flux",
+      "termZh": "磁通量",
+      "briefDef": "磁通量密度在给定有向曲面上的通量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MagneticFlux",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-basic-magneticfluxdensity",
+      "termEn": "Magnetic Flux Density",
+      "termZh": "磁通量密度",
+      "briefDef": "描述磁场的矢量，常用符号为B，国际单位为特斯拉。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MagneticFluxDensity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-basic-inductance",
+      "termEn": "Inductance",
+      "termZh": "电感",
+      "briefDef": "在线性条件下，线圈的磁链与产生该磁链的电流之比。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Inductance",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-basic-apparentpower",
+      "termEn": "Apparent Power",
+      "termZh": "视在功率",
+      "briefDef": "二端元件或电路的端电压有效值与电流有效值的乘积，在正弦稳态下等于复功率的模。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ApparentPower",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-basic-reactivepower",
+      "termEn": "Reactive Power",
+      "termZh": "无功功率",
+      "briefDef": "正弦交流电路中与电压正交的电流分量对应的功率，单位为乏。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ReactivePower",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-basic-powerfactor",
+      "termEn": "Power Factor",
+      "termZh": "功率因数",
+      "briefDef": "交流电路中有功功率与视在功率之比。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/PowerFactor",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    }
+  ]
+}

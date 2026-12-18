@@ -1,0 +1,484 @@
+@import "tailwindcss";
+
+:root,
+[data-theme="light"] {
+  --bg-canvas: #F4F1EA;
+  --bg-surface: #FAF9F5;
+  --bg-sidebar: #F2EFE8;
+  --bg-elevated: #FFFDF9;
+  --bg-paper: #FFFFFF;
+  --bg-subtle: #EAE5DB;
+  --bg-hover: rgba(34, 32, 30, 0.045);
+
+  --border: #E4DFD4;
+  --border-soft: #EDE9E0;
+  --border-strong: #D4CEC1;
+  --resize-hover: #CFC8BA;
+  --resize-active: #ACA496;
+
+  --text-primary: #22201E;
+  --text-secondary: #5B564E;
+  --text-muted: #8C857B;
+
+  --accent: #C96442;
+  --accent-hover: #B45535;
+  --accent-soft: rgba(201, 100, 66, 0.10);
+  --accent-border: rgba(201, 100, 66, 0.28);
+
+  --term-underline: rgba(201, 100, 66, 0.56);
+  --term-hover-bg: rgba(201, 100, 66, 0.11);
+
+  --badge-l1-bg: #EDEAE1;
+  --badge-l1-fg: #59534B;
+  --badge-l2-bg: #E5F1EB;
+  --badge-l2-fg: #266347;
+  --badge-l3-bg: #F8EAE4;
+  --badge-l3-fg: #B45333;
+
+  --status-ok: #2D7A56;
+  --status-warn: #B8732A;
+
+  --hl-amber: rgba(232, 201, 122, 0.36);
+  --hl-sage: rgba(155, 191, 158, 0.36);
+  --hl-rose: rgba(220, 160, 144, 0.36);
+
+  --paper-shadow: 0 2px 16px rgba(42, 36, 26, 0.06), 0 0 0 1px rgba(42, 36, 26, 0.055);
+  --popover-shadow: 0 10px 30px rgba(34, 32, 30, 0.12), 0 2px 8px rgba(34, 32, 30, 0.05), 0 0 0 1px rgba(34, 32, 30, 0.06);
+  --modal-shadow: 0 24px 64px rgba(24, 21, 18, 0.18), 0 0 0 1px rgba(34, 32, 30, 0.08);
+
+  --mm-grid-dot: rgba(91, 86, 78, 0.16);
+  --mm-problem: #C96442;
+  --mm-problem-soft: rgba(201, 100, 66, 0.09);
+  --mm-method: #4A6B7C;
+  --mm-method-soft: rgba(74, 107, 124, 0.10);
+  --mm-formula: #6D5B84;
+  --mm-formula-soft: rgba(109, 91, 132, 0.10);
+  --mm-experiment: #2D7A56;
+  --mm-experiment-soft: rgba(45, 122, 86, 0.10);
+  --mm-limitation: #B8732A;
+  --mm-limitation-soft: rgba(184, 115, 42, 0.10);
+  --mm-neutral: #787166;
+  --mm-neutral-soft: rgba(120, 113, 102, 0.09);
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #191816;
+  --bg-surface: #22211E;
+  --bg-sidebar: #1D1C19;
+  --bg-elevated: #2A2825;
+  --bg-paper: #262522;
+  --bg-subtle: #312F2B;
+  --bg-hover: rgba(237, 234, 227, 0.06);
+
+  --border: #36332E;
+  --border-soft: #2D2B27;
+  --border-strong: #47433C;
+  --resize-hover: #524E47;
+  --resize-active: #767066;
+
+  --text-primary: #EDEAE3;
+  --text-secondary: #B4AEA4;
+  --text-muted: #827C72;
+
+  --accent: #DF7B59;
+  --accent-hover: #EB8B6A;
+  --accent-soft: rgba(223, 123, 89, 0.16);
+  --accent-border: rgba(223, 123, 89, 0.36);
+
+  --term-underline: rgba(223, 123, 89, 0.65);
+  --term-hover-bg: rgba(223, 123, 89, 0.18);
+
+  --badge-l1-bg: #34312C;
+  --badge-l1-fg: #CBC4B8;
+  --badge-l2-bg: rgba(74, 168, 122, 0.16);
+  --badge-l2-fg: #7DD3A8;
+  --badge-l3-bg: rgba(223, 123, 89, 0.18);
+  --badge-l3-fg: #F29B7C;
+
+  --status-ok: #52B788;
+  --status-warn: #E2A25B;
+
+  --hl-amber: rgba(218, 184, 96, 0.28);
+  --hl-sage: rgba(132, 176, 138, 0.28);
+  --hl-rose: rgba(208, 138, 122, 0.28);
+
+  --paper-shadow: 0 4px 24px rgba(0, 0, 0, 0.38), 0 0 0 1px rgba(255, 248, 235, 0.06);
+  --popover-shadow: 0 14px 36px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 248, 235, 0.09);
+  --modal-shadow: 0 28px 72px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 248, 235, 0.10);
+
+  --mm-grid-dot: rgba(180, 174, 164, 0.12);
+  --mm-problem: #DF7B59;
+  --mm-problem-soft: rgba(223, 123, 89, 0.16);
+  --mm-method: #7EA8BE;
+  --mm-method-soft: rgba(126, 168, 190, 0.16);
+  --mm-formula: #A996C4;
+  --mm-formula-soft: rgba(169, 150, 196, 0.16);
+  --mm-experiment: #52B788;
+  --mm-experiment-soft: rgba(82, 183, 136, 0.16);
+  --mm-limitation: #E2A25B;
+  --mm-limitation-soft: rgba(226, 162, 91, 0.16);
+  --mm-neutral: #A29B90;
+  --mm-neutral-soft: rgba(162, 155, 144, 0.15);
+}
+
+:root {
+  --font-ui: 'Inter', 'Noto Sans SC', 'Segoe UI Variable', 'Microsoft YaHei UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-editorial: 'Source Serif 4', 'Noto Serif SC', 'Georgia', 'Songti SC', serif;
+  --font-mono: 'JetBrains Mono', 'Consolas', 'Cascadia Code', monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+.font-ui {
+  font-family: var(--font-ui);
+}
+
+.font-editorial {
+  font-family: var(--font-editorial);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+/* Custom warm unobtrusive scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Interactive Term Spans inside paper */
+.term-token {
+  border-radius: 3px;
+  padding: 0 1px;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.underlines-visible .term-token {
+  border-bottom: 1.5px dotted var(--term-underline);
+}
+
+.underlines-hidden .term-token {
+  border-bottom: 1.5px dotted transparent;
+}
+
+.term-token:hover,
+.term-token.term-active {
+  background-color: var(--term-hover-bg);
+}
+
+/* Normalized PyMuPDF bounding-box overlay for real PDFs */
+.term-overlay-box {
+  border-radius: 2px;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.underlines-visible .term-overlay-box {
+  border-bottom: 1.5px dotted var(--term-underline);
+}
+
+.underlines-hidden .term-overlay-box {
+  border-bottom: 1.5px dotted transparent;
+}
+
+.term-overlay-box.term-active {
+  background-color: var(--term-hover-bg);
+}
+
+.term-flash {
+  animation: termPulse 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes termPulse {
+  0% {
+    background-color: var(--accent-soft);
+    box-shadow: 0 0 0 4px var(--accent-soft);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+
+.selection-popover {
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 24px);
+}
+
+.selection-actions,
+.selection-panel {
+  flex: none;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: var(--popover-shadow);
+}
+
+/* Let the single action row set both card edges, regardless of the result text. */
+.selection-panel {
+  contain: inline-size;
+  min-width: min(380px, 100vw - 24px);
+}
+
+.selection-actions {
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.selection-actions:has([aria-pressed]) {
+  min-width: min(380px, 100vw - 24px);
+}
+
+.selection-actions > button {
+  @apply flex flex-auto items-center justify-center gap-1 px-1.5 min-h-7 rounded-lg text-xs font-medium cursor-pointer transition-colors disabled:opacity-50;
+}
+
+.selection-actions > button:last-child {
+  flex: none;
+  width: 28px;
+}
+
+.selection-actions > button:enabled:hover {
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+
+@media (max-width: 620px) {
+  .selection-actions > :is([data-continue-column], [data-symbol-trigger]) > span {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .selection-actions > button > span {
+    display: none;
+  }
+}
+
+@media (max-height: 440px) {
+  .selection-popover {
+    overflow-y: auto;
+  }
+}
+
+/* Subtle popover/* Subtle popover entrance */
+@keyframes bubbleIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-bubble {
+  animation: bubbleIn 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Warm eye-care filter for real white PDF canvases in dark mode (crisp contrast for thin math strokes) */
+[data-theme="dark"] .pdf-canvas-adaptive {
+  filter: invert(0.88) hue-rotate(180deg) sepia(0.11) contrast(1.06);
+}
+
+/* Warm Claude-aligned KaTeX math blocks */
+.katex {
+  font-size: 1.03em;
+}
+
+.math-block-wrap {
+  position: relative;
+  border-radius: 8px;
+  padding: 0.65rem 0.9rem;
+  background-color: var(--bg-canvas);
+  border: 1px solid var(--border-soft);
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.math-block-wrap .katex-display {
+  margin: 0.15rem 0;
+}
+
+.math-block-copy {
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.math-block-wrap:hover .math-block-copy,
+.math-block-wrap:focus-within .math-block-copy {
+  opacity: 1;
+}
+
+/* PDF.js transparent interactive text layer */
+.pdf-text-layer {
+  /* Chromium 134 otherwise resolves empty-space drags to the first absolute
+     text child. Flex keeps nearest-child hit testing without moving the runs. */
+  display: flex;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  text-size-adjust: none;
+  user-select: text;
+}
+
+.pdf-text-layer > span {
+  box-sizing: content-box;
+  width: max-content;
+  line-height: 1;
+  overflow: clip;
+}
+
+.pdf-text-layer .term-token {
+  padding: 0;
+}
+
+.pdf-text-layer span {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.pdf-wrap-xref-hover .pdf-text-layer span {
+  cursor: pointer;
+}
+
+[data-panning="true"],
+[data-panning="true"] * {
+  cursor: grabbing !important;
+}
+
+[data-space-pan="true"][data-can-pan="true"],
+[data-space-pan="true"][data-can-pan="true"] .pdf-text-layer span {
+  cursor: grab !important;
+}
+
+.pdf-text-layer ::selection {
+  background: rgba(201, 100, 66, 0.24);
+}
+
+/* Invisible until hover cross-reference hotspot */
+.xref-hotspot {
+  border-radius: 2px;
+  border-bottom: 1.5px dotted transparent;
+  background-color: transparent;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.xref-hotspot:hover,
+.xref-hotspot.xref-active {
+  background-color: var(--accent-soft);
+  border-bottom-color: var(--accent);
+}
+
+/* Read-only warm highlighter overlays */
+.pdf-annot-rect {
+  border-radius: 2px;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+[data-theme="dark"] .pdf-annot-rect {
+  mix-blend-mode: screen;
+}
+
+@keyframes annotFlash {
+  0% {
+    box-shadow: 0 0 0 3px var(--accent-border);
+  }
+  100% {
+    box-shadow: none;
+  }
+}
+
+.annot-flash {
+  animation: annotFlash 1.3s ease-out;
+}
+
+/* Ctrl+F in-paper search highlight boxes */
+.find-hit-box {
+  background-color: rgba(232, 195, 92, 0.32);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.find-hit-active {
+  background-color: rgba(201, 100, 66, 0.28);
+  outline: 1.5px solid var(--accent);
+}
+
+/* Editorial Mind Map drafting-paper grid & active-page beacon */
+.mm-dot-canvas {
+  background-color: var(--bg-canvas);
+  background-image: radial-gradient(var(--mm-grid-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@keyframes mmBeaconPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(201, 100, 66, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(201, 100, 66, 0);
+  }
+}
+
+.mm-active-beacon {
+  animation: mmBeaconPulse 2.1s ease-in-out infinite;
+}
+
+@keyframes mmNodeSelectPop {
+  0% {
+    transform: scale(0.992);
+  }
+  65% {
+    transform: scale(1.016);
+  }
+  100% {
+    transform: scale(1.008);
+  }
+}
+
+.mm-node-selected {
+  animation: mmNodeSelectPop 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.mm-formula-text .inline-math {
+  display: inline-block;
+  max-width: 100%;
+  overflow-x: auto;
+  vertical-align: middle;
+  padding-block: 0.12em;
+  scrollbar-width: thin;
+}
