@@ -178,6 +178,7 @@ export interface CatalogPackItem {
   installed: boolean
   enabled: boolean
   installedVersion?: string | null
+  cached?: boolean
   updateAvailable?: boolean
   previewTerms?: Array<{
     termEn: string
@@ -305,7 +306,7 @@ export interface PackPreview {
     license: string
     legacyLicense?: string
     domain: string
-    integrity?: { signed: boolean; sha256: string }
+    integrity?: { signed: boolean; sha256: string; fromCache?: boolean; cached?: boolean }
     languages?: string[]
     terms: Array<NonNullable<CatalogPackItem['previewTerms']>[number] & {
       verified?: boolean
@@ -323,6 +324,7 @@ export interface TermPackCatalogResponse {
   categories: MarketCategory[]
   official: CatalogPackItem[]
   officialConfigured: boolean
+  officialFetchedAt?: string | null
   officialError?: string
   builtIn: CatalogPackItem[]
   installed: TermPack[]
@@ -665,6 +667,11 @@ export interface ActiveXrefHover {
     bottom: number
     right: number
   }
+}
+
+export interface PaperFindCursor {
+  page: number
+  offset: number
 }
 
 export interface PaperFindHit {

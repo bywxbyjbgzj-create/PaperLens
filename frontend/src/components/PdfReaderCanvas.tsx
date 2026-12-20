@@ -102,6 +102,10 @@ interface PdfReaderCanvasProps {
   findHits: PaperFindHit[]
   activeFindIdx: number
   findLoading?: boolean
+  findMore: boolean
+  findFailed: boolean
+  onFindRetry: () => void
+  onFindPage: (page: number) => void
   onFindNext: () => void
   onFindPrev: () => void
   onCloseFind: () => void
@@ -154,6 +158,10 @@ export function PdfReaderCanvas({
   findHits,
   activeFindIdx,
   findLoading = false,
+  findMore,
+  findFailed,
+  onFindRetry,
+  onFindPage,
   onFindNext,
   onFindPrev,
   onCloseFind,
@@ -258,13 +266,10 @@ export function PdfReaderCanvas({
     if (!snipMode) setSnipDrag(null)
   }, [snipMode])
 
-  useEffect(() => {
-    if (findOpen) {
-      window.setTimeout(() => {
-        findInputRef.current?.focus()
-        findInputRef.current?.select()
-      }, 30)
-    }
+  useLayoutEffect(() => {
+    if (!findOpen) return
+    findInputRef.current?.focus({ preventScroll: true })
+    findInputRef.current?.select()
   }, [findOpen])
 
   // Reset per-paper caches on paper switch or terms update
@@ -574,11 +579,15 @@ export function PdfReaderCanvas({
     if (!wrap) return
     const cRect = container.getBoundingClientRect()
     const wRect = wrap.getBoundingClientRect()
-    const hitCenterY = wRect.top + ((activeFindHit.rect[1] + activeFindHit.rect[3]) * 0.5) * wRect.height
-    if (hitCenterY < cRect.top + 60 || hitCenterY > cRect.bottom - 60) {
-      const delta = hitCenterY - (cRect.top + cRect.height * 0.35)
-      container.scrollBy({ top: delta, behavior: 'smooth' })
-    }
+    const [x0, y0, x1, y1] = activeFindHit.rect
+    const hitCenterY = wRect.top + ((y0 + y1) * 0.5) * wRect.height
+    const hitLeft = wRect.left + x0 * wRect.width
+    const hitRight = wRect.left + x1 * wRect.width
+    const top = hitCenterY < cRect.top + 60 || hitCenterY > cRect.bottom - 60
+      ? hitCenterY - (cRect.top + cRect.height * 0.35) : 0
+    const left = hitLeft < cRect.left || hitRight > cRect.left + container.clientWidth
+      ? (hitLeft + hitRight) / 2 - cRect.left - container.clientWidth / 2 : 0
+    if (top || left) container.scrollBy({ top, left, behavior: 'smooth' })
   }, [findOpen, activeFindHit?.id, viewMode, singlePagePts?.height, zoom])
 
   // Load real PDF document with bundled offline CMap & standard math font assets
@@ -1368,10 +1377,15 @@ export function PdfReaderCanvas({
     () => annotations.filter((a) => a.pageNum === currentPage),
     [annotations, currentPage],
   )
-  const singlePageFindHits = useMemo(
-    () => findHits.filter((h) => h.pageNum === currentPage),
-    [findHits, currentPage],
-  )
+  const hitsByPage = useMemo(() => {
+    const pages = new Map<number, PaperFindHit[]>()
+    for (const hit of findHits) {
+      const page = pages.get(hit.pageNum)
+      if (page) page.push(hit)
+      else pages.set(hit.pageNum, [hit])
+    }
+    return pages
+  }, [findHits])
 
   const cssScale = (zoom / 100) * PDF_BASE_SCALE
   const totalPdfPages = pdfDoc?.numPages ?? Math.max(1, paper.pageCount || 1)
@@ -1453,7 +1467,7 @@ export function PdfReaderCanvas({
           data-find-bar="true"
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
-          className="animate-bubble sticky top-2 self-end z-30 -mb-10 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs"
+          className="animate-bubble sticky top-2 left-2 max-w-full self-end z-30 -mb-10 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs"
           style={{
             backgroundColor: 'var(--bg-elevated)',
             border: '1px solid var(--border)',
@@ -1463,13 +1477,16 @@ export function PdfReaderCanvas({
           <Search className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
           <input
             ref={findInputRef}
+            aria-label={bi('在本文内查找', 'Find in paper')}
             type="text"
             value={findQuery}
             onChange={(e) => onFindQueryChange(e.target.value)}
             onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return
               if (e.key === 'Enter') {
                 e.preventDefault()
-                if (e.shiftKey) onFindPrev()
+                if (findFailed && !e.shiftKey) onFindRetry()
+                else if (e.shiftKey) onFindPrev()
                 else onFindNext()
               } else if (e.key === 'Escape') {
                 e.preventDefault()
@@ -1477,25 +1494,53 @@ export function PdfReaderCanvas({
               }
             }}
             placeholder={bi('在本文内查找…', 'Find in paper…')}
-            className="w-44 sm:w-52 text-xs bg-transparent outline-none"
+            className="min-w-0 w-44 sm:w-52 text-xs bg-transparent outline-none"
             style={{ color: 'var(--text-primary)' }}
           />
           <span
+            role="status"
             className="text-[11px] font-mono-code tabular-nums px-1 shrink-0"
             style={{ color: 'var(--text-muted)' }}
           >
-            {findLoading
+            {findFailed ? (
+              <button type="button" className="underline cursor-pointer" onClick={() => {
+                findInputRef.current?.focus({ preventScroll: true })
+                onFindRetry()
+              }}>
+                {bi('查找失败，重试', 'Search failed. Retry')}
+              </button>
+            ) : findLoading
               ? bi('检索中…', 'Searching…')
               : findQuery.trim()
                 ? findHits.length > 0
-                  ? `${activeFindIdx + 1}/${findHits.length}`
+                  ? `${activeFindIdx + 1}/${findHits.length}${findMore ? '+' : ''}`
                   : bi('无匹配', 'No match')
                 : ''}
           </span>
+          {activeFindHit && (hitsByPage.size > 1 || findMore) && (
+            <select
+              aria-label={bi('跳到匹配页', 'Jump to matching page')}
+              title={bi('跳到该页第一处匹配，括号内为已加载的匹配数', 'Jump to first match on page (loaded match count)')}
+              className="text-[11px] rounded-md max-w-28 min-w-12 py-1 cursor-pointer"
+              style={{ background: 'var(--bg-canvas)', color: 'var(--text-secondary)' }}
+              disabled={findLoading}
+              value={activeFindHit.pageNum}
+              onChange={e => {
+                if (e.target.value === 'more') onFindRetry()
+                else onFindPage(Number(e.target.value))
+                findInputRef.current?.focus({ preventScroll: true })
+              }}
+            >
+              {Array.from(hitsByPage, ([page, hits]) => (
+                <option key={page} value={page}>{bi(`第 ${page} 页`, `Page ${page}`)} ({hits.length})</option>
+              ))}
+              {findMore && <option value="more">{bi('加载下一批', 'Load next batch')}</option>}
+            </select>
+          )}
           <button
             type="button"
             onClick={onFindPrev}
-            disabled={findHits.length === 0}
+            disabled={findLoading || findHits.length === 0}
             title={bi('上一处 (Shift+Enter)', 'Previous match (Shift+Enter)')}
             className="p-1 rounded hover:opacity-80 disabled:opacity-30 cursor-pointer"
             style={{ color: 'var(--text-secondary)' }}
@@ -1505,8 +1550,8 @@ export function PdfReaderCanvas({
           <button
             type="button"
             onClick={onFindNext}
-            disabled={findHits.length === 0}
-            title="下一处 (Enter)"
+            disabled={findLoading || findHits.length === 0}
+            title={bi('下一处 (Enter)', 'Next match (Enter)')}
             className="p-1 rounded hover:opacity-80 disabled:opacity-30 cursor-pointer"
             style={{ color: 'var(--text-secondary)' }}
           >
@@ -1515,7 +1560,7 @@ export function PdfReaderCanvas({
           <button
             type="button"
             onClick={onCloseFind}
-            title="关闭 (Esc)"
+            title={bi('关闭 (Esc)', 'Close (Esc)')}
             className="p-1 rounded hover:opacity-80 cursor-pointer"
             style={{ color: 'var(--text-muted)' }}
           >
@@ -1611,7 +1656,7 @@ export function PdfReaderCanvas({
                   annotations={annotations.filter((a) => a.pageNum === pNum)}
                   flashedAnnotationId={flashedAnnotationId}
                   onFocusAnnotation={onFocusAnnotation}
-                  findHits={findHits.filter((h) => h.pageNum === pNum)}
+                  findHits={hitsByPage.get(pNum) ?? []}
                   activeFindHitId={activeFindHit?.id ?? null}
                   xrefs={xrefsByPage[pNum] ?? []}
                   activeXrefId={activeXrefId}
@@ -1684,7 +1729,7 @@ export function PdfReaderCanvas({
               annotations={singlePageAnnots}
               flashedAnnotationId={flashedAnnotationId}
               onFocusAnnotation={onFocusAnnotation}
-              findHits={singlePageFindHits}
+              findHits={hitsByPage.get(currentPage) ?? []}
               activeFindHitId={activeFindHit?.id ?? null}
               xrefs={singlePageXrefs}
               hoveredXrefId={hoveredXrefId}

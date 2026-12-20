@@ -28,7 +28,11 @@ export function categoriesFor(categories: MarketCategory[], items: CatalogPackIt
   return { options: tree(), contains }
 }
 
+export type CatalogFilter = 'all' | 'offline' | 'updates'
+
 interface Props {
+  filter: CatalogFilter
+  onFilter: (value: CatalogFilter) => void
   items: CatalogPackItem[]
   category: string
   groups: ReturnType<typeof categoriesFor>
@@ -38,15 +42,24 @@ interface Props {
   loading: boolean
 }
 
-export function Catalog({ items, category, groups, onSelect, query, onSearch, loading }: Props) {
+export function Catalog({ filter, onFilter, items, category, groups, onSelect, query, onSearch, loading }: Props) {
   const { bi } = useI18n()
   const [list, setList] = useState(false)
   const group = groups.options.find(c => c.id === category)
   const q = query.trim().toLowerCase()
-  const visible = items.filter(item =>
+  const matches = items.filter(item =>
     (!category || groups.contains(item, category)) &&
     (!q || [item.name, item.nameEn, item.author, item.domain, item.description, ...(item.tags ?? [])]
       .join(' ').toLowerCase().includes(q)))
+  const offline = matches.filter(item => item.sourceType === 'builtin' || item.sourceType === 'trial' ||
+    (item.sourceType === 'official' && item.cached))
+  const updates = matches.filter(item => item.updateAvailable)
+  const visible = filter === 'offline' ? offline : filter === 'updates' ? updates : matches
+  const filters = [
+    ['all', bi('全部', 'All'), matches.length],
+    ['offline', bi('可离线预览', 'Available offline'), offline.length],
+    ['updates', bi('有更新', 'Updates'), updates.length],
+  ] as const
   return <>
     <div className="flex flex-wrap items-center gap-3">
       <h2 className="mr-auto text-lg font-semibold">{group ? bi(group.name, group.nameEn || group.name) : bi('全部学科', 'All disciplines')}</h2>
@@ -57,9 +70,17 @@ export function Catalog({ items, category, groups, onSelect, query, onSearch, lo
         {list ? <Grid2X2 size={15} /> : <List size={15} />}
       </button>
     </div>
-    <p className="mk-muted mb-4 mt-2">{visible.length} {bi('个术语包 · 点击查看全部词条与来源', 'packs · Open a pack to inspect all entries and sources')}</p>
+    <div className="flex flex-wrap gap-1.5 mt-3 mb-4" role="group" aria-label={bi('筛选术语包', 'Filter packs')}>
+      {filters.map(([key, label, count]) => <button key={key} type="button" aria-pressed={filter === key}
+        onClick={() => onFilter(key)} className="mk-btn"
+        style={filter === key ? { background: 'var(--accent-soft)', color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}>
+        {label} <span className="tabular-nums">{count}</span>
+      </button>)}
+    </div>
     {loading && !visible.length ? <div className="mk-empty">{bi('正在读取目录…', 'Loading catalog…')}</div> :
-      !visible.length ? <div className="mk-empty">{bi('这里暂时没有可用的术语包。可切换学科或导入本地文件。', 'No packs available. Select another discipline or import a local file.')}</div> :
+      !visible.length ? <div className="mk-empty">{filter === 'updates' ? bi('当前范围内没有可用更新。', 'No updates in this selection.') :
+        filter === 'offline' ? bi('当前范围内没有离线包。联网预览官方包后，可在这里找到它。', 'No offline packs here. Preview an official pack online first.') :
+        bi('未找到匹配的术语包，请更换搜索词或学科。', 'No matches. Try another search or discipline.')}</div> :
       <div className={list ? 'mk-list' : 'mk-grid'}>
         {visible.map(item => {
           const icon = item.category === 'AI' ? [Binary, 'method'] as const :
@@ -85,9 +106,12 @@ export function Catalog({ items, category, groups, onSelect, query, onSearch, lo
             <p className="line-clamp-2 leading-5 text-[var(--text-secondary)]">{item.description || item.domain}</p>
             <div className="mt-auto flex flex-wrap items-center gap-2">
               <span className="mk-muted mr-auto">{item.termCount || '—'} {bi('条', 'entries')} · {item.license === 'NOASSERTION' ? bi('许可未声明', 'No license declared') : item.license}</span>
+              {item.sourceType === 'official' && item.cached && (
+                <span className="mk-chip">{bi('已缓存', 'Cached')}</span>
+              )}
               {item.updateAvailable && <span className="mk-chip" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{bi('可更新', 'Update')} v{item.version}</span>}
               {item.installed && <span className="mk-chip"><Check size={12} />{bi('已安装', 'Installed')}</span>}
-              <span className="mk-back">{bi('查看详情', 'Details')}<ArrowUpRight size={14} /></span>
+              <span className="mk-back">{item.sourceType === 'official' && !item.cached ? bi('下载预览', 'Download preview') : bi('查看详情', 'Details')}<ArrowUpRight size={14} /></span>
             </div>
           </button>
         })}

@@ -72,6 +72,13 @@ export function PackDetail({ preview, installed, collections, activeId, busy, on
       <button className="mk-back" onClick={onBack}><ArrowLeft size={14} />{bi('返回', 'Back')}</button>
       <h2 className="mt-3 text-xl font-semibold">{pack.name}</h2>
       <p className="mk-muted mt-1">{pack.nameEn} {pack.author} · v{pack.version} · {pack.terms.length} {bi('条术语', 'entries')} · {rights}</p>
+      {pack.sourceType === 'official' && pack.integrity?.signed && (
+        <p className="mk-muted mt-1">
+          {bi('已验证官方签名', 'Signature verified')} · {pack.integrity.fromCache
+            ? bi('使用本地缓存', 'Loaded from cache')
+            : pack.integrity.cached ? bi('已缓存，可离线预览', 'Cached for offline preview') : bi('在线预览', 'Online preview')}
+        </p>
+      )}
       {untrusted && <p className="mk-warning">{bi('非官方来源。作者及核验声明来自文件，请自行核对。', 'Unofficial source. Check the publisher and review claims before use.')}</p>}
       {pack.invalidRows?.length ? <p className="mk-warning">{bi('跳过无效词条，行号', 'Skipped invalid rows')} ({pack.invalidRows.length}) · {pack.invalidRows.slice(0, 50).join(', ')}{pack.invalidRows.length > 50 ? '…' : ''}</p> : null}
       <nav className="mk-tabs">

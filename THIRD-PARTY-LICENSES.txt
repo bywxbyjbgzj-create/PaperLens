@@ -1,4 +1,4 @@
-PaperLens 1.8.2 | Dependency notices (including build tools)
+PaperLens 1.8.3 | Dependency notices (including build tools)
 
 ========================================================================
 @fontsource/inter 5.3.0 | LICENSE

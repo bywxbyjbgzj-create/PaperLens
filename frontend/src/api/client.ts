@@ -31,6 +31,7 @@ import type {
   Paper,
   PaperAnnotation,
   PaperFindHit,
+  PaperFindCursor,
   PaperMindmap,
   PaperNotation,
   PaperUndoSnapshot,
@@ -926,11 +927,12 @@ export const api = {
       ny.toFixed(4),
     )}&kind=${encodeURIComponent(kind)}`,
 
-  findInPaper: (paperId: string, query: string, maxHits = 150) =>
-    requestJson<{ query: string; hits: PaperFindHit[] }>(
+  findInPaper: (paperId: string, query: string, cursor: PaperFindCursor | null, signal: AbortSignal) =>
+    requestJson<{ query: string; hits: PaperFindHit[]; nextCursor: PaperFindCursor | null }>(
       `/api/papers/${encodeURIComponent(paperId)}/find?q=${encodeURIComponent(
         query,
-      )}&maxHits=${maxHits}`,
+      )}&snippets=false&startPage=${cursor?.page ?? 1}&offset=${cursor?.offset ?? 0}`,
+      { signal },
     ),
 
   getPaperAnnotations: (paperId: string) =>

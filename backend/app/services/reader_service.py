@@ -667,23 +667,37 @@ def render_xref_preview_png(
 # ---------- In-Paper Ctrl+F Search ----------
 
 def search_paper_pdf(
-    pdf_path: Path, query: str, max_hits: int = 150
-) -> list[dict[str, Any]]:
+    pdf_path: Path, query: str, max_hits: int = 150, *, start_page: int = 1, offset: int = 0,
+    snippets: bool = True,
+) -> dict[str, Any]:
+    """Resume at a one-based page and a zero-based match within that page."""
     q = query.strip()
     if not q:
-        return []
+        return {"hits": [], "nextCursor": None}
     hits: list[dict[str, Any]] = []
-    flags = getattr(fitz, "TEXT_DEHYPHENATE", 0)
 
     with fitz.open(str(pdf_path)) as doc:
-        for p_idx in range(len(doc)):
+        for p_idx in range(start_page - 1, len(doc)):
             page = doc[p_idx]
             pw = max(1.0, float(page.rect.width))
             ph = max(1.0, float(page.rect.height))
-            found = page.search_for(q, flags=flags) if flags else page.search_for(q)
-            for r in found:
-                clip = fitz.Rect(0, max(0.0, r.y0 - 2.0), pw, min(ph, r.y1 + 2.0))
-                snip = re.sub(r"\s+", " ", page.get_textbox(clip) or "").strip()
+            # Search and snippet extraction share one text layout per page.
+            layout = page.get_textpage(flags=fitz.TEXTFLAGS_SEARCH)
+            found = page.search_for(q, textpage=layout)
+            lines: dict[tuple[float, float], str] = {}
+            rotation = page.rotation_matrix
+            first = offset if p_idx == start_page - 1 else 0
+            for idx_in_page in range(first, len(found)):
+                if len(hits) >= max_hits:
+                    return {"hits": hits, "nextCursor": {"page": p_idx + 1, "offset": idx_in_page}}
+                raw = found[idx_in_page]
+                line = (raw.y0, raw.y1)
+                if snippets and line not in lines:
+                    clip = fitz.Rect(0, raw.y0 - 2, page.cropbox.width, raw.y1 + 2)
+                    lines[line] = re.sub(r"\s+", " ", page.get_textbox(clip, textpage=layout) or "").strip()
+                snip = lines.get(line, "")
+                # PyMuPDF returns unrotated text coordinates. PDF.js displays the rotated page.
+                r = raw * rotation
                 if len(snip) > 120:
                     idx = snip.lower().find(q.lower())
                     if idx >= 0:
@@ -694,7 +708,7 @@ def search_paper_pdf(
                         snip = snip[:120] + "…"
                 hits.append(
                     {
-                        "id": f"hit-{p_idx + 1}-{len(hits) + 1}",
+                        "id": f"hit-{p_idx + 1}-{idx_in_page + 1}",
                         "pageNum": p_idx + 1,
                         "rect": [
                             round(max(0.0, min(1.0, r.x0 / pw)), 5),
@@ -705,9 +719,7 @@ def search_paper_pdf(
                         "snippet": snip,
                     }
                 )
-                if len(hits) >= max_hits:
-                    return hits
-    return hits
+    return {"hits": hits, "nextCursor": None}
 
 
 # ---------- Mathematical Notation Tracker (ZERO AI — Author Definition Sentences) ----------

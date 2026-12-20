@@ -2552,14 +2552,21 @@ def get_paper_crop_endpoint(
 
 
 @app.get("/api/papers/{paper_id}/find")
-def find_in_paper_endpoint(paper_id: str, q: str = "", maxHits: int = 150):
-    _paper, pdf_path = _require_paper_and_pdf(paper_id, require_pdf=False)
-    if not pdf_path or not q.strip():
-        return {"query": q, "hits": []}
+def find_in_paper_endpoint(
+    paper_id: str, q: str = "", maxHits: int = 150, startPage: int = 1, offset: int = 0,
+    snippets: bool = True,
+):
+    _paper, pdf_path = _require_paper_and_pdf(paper_id, require_pdf=bool(q.strip()))
+    if not q.strip():
+        return {"query": q, "hits": [], "nextCursor": None}
+    if startPage < 1 or offset < 0:
+        raise HTTPException(status_code=422, detail="Invalid search cursor")
     capped = max(1, min(300, int(maxHits)))
     return {
         "query": q,
-        "hits": reader_service.search_paper_pdf(pdf_path, q, max_hits=capped),
+        **reader_service.search_paper_pdf(
+            pdf_path, q, max_hits=capped, start_page=startPage, offset=offset, snippets=snippets,
+        ),
     }
 
 

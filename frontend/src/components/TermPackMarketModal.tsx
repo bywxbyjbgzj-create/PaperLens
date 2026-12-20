@@ -39,7 +39,7 @@ import { useI18n } from '../i18n'
 import { getCollectionPath } from '../utils/collections'
 import { CollectionPicker } from './CollectionPicker'
 
-import { Catalog, categoriesFor } from './marketplace/Catalog'
+import { Catalog, categoriesFor, type CatalogFilter } from './marketplace/Catalog'
 import { CsvImportMapper } from './marketplace/CsvImportMapper'
 import { PackDetail } from './marketplace/PackDetail'
 import './marketplace/market.css'
@@ -98,6 +98,7 @@ export function TermPackMarketModal({
   const [installedQuery, setInstalledQuery] = useState('')
   const [onlyImported, setOnlyImported] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [catalogFilter, setCatalogFilter] = useState<CatalogFilter>('all')
   const [showEmpty, setShowEmpty] = useState(false)
   const [error, setError] = useState('')
   const [directPackUrl, setDirectPackUrl] = useState('')
@@ -194,7 +195,16 @@ export function TermPackMarketModal({
     setError('')
     try {
       const result = await api.previewTermPack(source)
-      if (id === previewRequest.current) setPreview(result)
+      if (id === previewRequest.current) {
+        setPreview(result)
+        if (result.pack.integrity?.cached && source.registryId === 'official') {
+          setCatalog(prev => prev && ({
+            ...prev,
+            official: prev.official.map(item => item.downloadUrl === source.remoteUrl
+              ? { ...item, cached: true } : item),
+          }))
+        }
+      }
     } catch (err) {
       if (id === previewRequest.current) setError(err instanceof Error ? err.message : '读取预览失败')
     } finally {
@@ -534,6 +544,7 @@ export function TermPackMarketModal({
     setCsvState(null)
     setCategoryFilter(category)
     setSearchQuery('')
+    setCatalogFilter('all')
     setError('')
     setTab(next)
   }
@@ -599,12 +610,15 @@ export function TermPackMarketModal({
                 <div className="mk-muted mb-3" role="status">
                   {loading ? bi('正在读取术语包目录…', 'Loading catalog…') :
                     catalog.official.length
-                      ? bi(`已验签的在线目录 · ${catalog.official.length} 个包 · 点击详情下载预览，确认后安装`,
-                          `Signed catalog · ${catalog.official.length} packs · Open details to download a preview before installing`)
+                      ? <>
+                          {bi(`已验签的在线目录 · ${catalog.official.length} 个包`, `Signed catalog · ${catalog.official.length} packs`)}
+                          {catalog.officialFetchedAt && <span> · {bi('上次刷新', 'Last refreshed')} {catalog.officialFetchedAt}</span>}
+                          <span> · {bi('首次预览需联网，确认后安装', 'First preview requires a connection. Confirm to install.')}</span>
+                        </>
                       : bi('点击上方「刷新目录」获取在线术语包。已安装的词条可离线使用。', 'Click Refresh to fetch online packs. Installed terms work offline.')}
                 </div>
               )}
-              {tab === 'discover' && <Catalog items={allCatalogPacks} category={categoryFilter} groups={groups}
+              {tab === 'discover' && <Catalog filter={catalogFilter} onFilter={setCatalogFilter} items={allCatalogPacks} category={categoryFilter} groups={groups}
                 loading={loading} query={searchQuery} onSearch={setSearchQuery}
                 onSelect={item => void openPreview(previewRequestFor(item))} />}
               {tab === 'sources' && <>

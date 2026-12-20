@@ -12,7 +12,7 @@ from urllib.parse import quote
 import httpx
 
 from .. import builtin_packs, db
-from ..extensions import catalog
+from ..extensions import catalog, pack_cache
 from ..extensions.manifest import TERM_PACK
 from . import llm_router, net_utils
 
@@ -673,8 +673,11 @@ async def refresh_registry(reg: dict[str, Any]) -> dict[str, Any]:
 
 async def fetch_remote_pack(url: str, entry: dict | None = None, *, official: bool = False) -> dict:
     safe_url = net_utils.validate_http_url(url)
-    async with net_utils.make_async_client(timeout=8.0) as client:
-        data = await net_utils.fetch_bytes_limited(client, safe_url)
+    data = pack_cache.read(entry["sha256"]) if official and entry and entry.get("sha256") else None
+    from_cache = data is not None
+    if data is None:
+        async with net_utils.make_async_client(timeout=8.0) as client:
+            data = await net_utils.fetch_bytes_limited(client, safe_url)
     digest = hashlib.sha256(data).hexdigest()
     if entry and entry.get("sha256") and digest != entry["sha256"]:
         raise ValueError("文件摘要不匹配，请刷新目录后重试")
@@ -689,4 +692,9 @@ async def fetch_remote_pack(url: str, entry: dict | None = None, *, official: bo
         raise ValueError("官方术语包与签名目录不一致")
     validated["sourceUrl"] = safe_url
     validated["integrity"] = {"sha256": digest, "signed": official}
+    if official:
+        for field in ("author", "description", "nameEn"):
+            if not validated.get(field):
+                validated[field] = entry.get(field, "")
+        validated["integrity"].update(fromCache=from_cache, cached=from_cache or pack_cache.store(data))
     return validated

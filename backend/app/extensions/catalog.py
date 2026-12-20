@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -103,9 +104,10 @@ async def official_catalog(refresh: bool = False) -> dict:
             async with net_utils.make_async_client(timeout=8.0) as client:
                 envelope = await net_utils.fetch_json_limited(client, url)
             result = parse_signed_index(envelope, url)
+            result["fetchedAt"] = datetime.now().strftime("%Y-%m-%d %H:%M")
             with db.get_conn() as conn:
                 conn.execute("INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)",
-                             (CACHE_KEY, json.dumps({"url": url, "envelope": envelope})))
+                             (CACHE_KEY, json.dumps({"url": url, "envelope": envelope, "fetchedAt": result["fetchedAt"]})))
             return {**fallback, **result}
         except Exception as exc:
             fallback["error"] = f"官方源刷新失败，保留已有目录：{exc}"
@@ -115,7 +117,7 @@ async def official_catalog(refresh: bool = False) -> dict:
         try:
             cache = json.loads(row["value"])
             if cache["url"] == url:
-                return {**fallback, **parse_signed_index(cache["envelope"], url)}
+                return {**fallback, **parse_signed_index(cache["envelope"], url), "fetchedAt": cache.get("fetchedAt")}
         except (ValueError, TypeError, KeyError, AttributeError):
             fallback["error"] = "缓存的官方目录校验失败"
     return fallback

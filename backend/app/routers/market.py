@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 import time
 from collections import OrderedDict
@@ -14,7 +15,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from .. import db, builtin_packs
-from ..extensions import catalog, csv_import
+from ..extensions import catalog, csv_import, pack_cache
 from ..extensions.manifest import TERM_PACK
 from ..services import index_queue, net_utils, term_pack_service
 
@@ -81,6 +82,17 @@ def snapshot(prepared: Prepared | None = None, token: str = "") -> str | Prepare
         return key
 
 
+def _has_update(installed: str, available: str) -> bool:
+    # Numeric releases sort by component. Keep legacy labels (e.g. dates) comparable by identity.
+    numeric = r"[vV]?([0-9]{1,12}(?:[.][0-9]{1,12}){0,3})"
+    old, new = (re.fullmatch(numeric, str(value)) for value in (installed, available))
+    if old and new:
+        def components(match):
+            return (list(map(int, match[1].split("."))) + [0] * 4)[:4]
+        return components(new) > components(old)
+    return bool(available and available != installed)
+
+
 @router.get("/catalog")
 async def get_term_pack_catalog(refresh: bool = False):
     installed = db.list_term_packs()
@@ -89,6 +101,7 @@ async def get_term_pack_catalog(refresh: bool = False):
     if refresh:
         registries = [await term_pack_service.refresh_registry(r) for r in registries]
     official = await catalog.official_catalog(refresh)
+    cached = pack_cache.cached_digests()
 
     def annotated(item: dict, source: str):
         inst = installed_map.get(item["id"])
@@ -102,7 +115,7 @@ async def get_term_pack_catalog(refresh: bool = False):
             "installed": bool(inst),
             "enabled": bool(inst and inst["enabled"]),
             "installedVersion": inst["version"] if inst else None,
-            "updateAvailable": bool(inst and item.get("version") and inst["version"] != item["version"]),
+            "updateAvailable": bool(inst and _has_update(inst["version"], item.get("version", ""))),
         }
 
     bundled = []
@@ -120,7 +133,8 @@ async def get_term_pack_catalog(refresh: bool = False):
     eff, mode, detected = net_utils.resolve_effective_proxy()
     return {
         "builtIn": bundled, "installed": installed, "registries": annotated_regs,
-        "official": [annotated(p, "official") for p in official["packs"]],
+        "official": [{**annotated(p, "official"), "cached": p["sha256"] in cached} for p in official["packs"]],
+        "officialFetchedAt": official.get("fetchedAt"),
         "categories": official["categories"], "officialConfigured": official["configured"],
         "officialError": " / ".join(errors),
         "network": {**db.get_network_config(), "effectiveProxy": eff, "mode": mode,

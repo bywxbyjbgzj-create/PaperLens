@@ -177,8 +177,47 @@ class TermMarket(unittest.TestCase):
             fetch.return_value = content
             detail = self.preview(**request)
             self.assertTrue(detail["pack"]["integrity"]["signed"])
-            self.assertEqual(self.install(detail)["pack"]["sourceType"], "official")
+            self.assertTrue(detail["pack"]["integrity"]["cached"])
+            self.assertFalse(detail["pack"]["integrity"]["fromCache"])
+            cached = self.client.get("/api/term-packs/catalog").json()
+            self.assertTrue(cached["official"][0]["cached"])
+            self.assertTrue(cached["officialFetchedAt"])
+            self.assertEqual(valid["officialFetchedAt"], failed["officialFetchedAt"])
+            fetch.reset_mock()
+            offline = self.preview(**request)
+            self.assertTrue(offline["pack"]["integrity"]["fromCache"])
+            fetch.assert_not_awaited()
+            # The same digest must not bypass verification against the current index.
+            refresh(b64(key.sign(b"wrong")))
+            self.assertEqual(self.client.post("/api/term-packs/preview", json=request).status_code, 400)
+            fetch.assert_not_awaited()
+            refresh(b64(key.sign(content)))
+            path = next((self.folder / "cache/official-packs").glob("*.pack"))
+            path.write_bytes(b"damaged")
+            repaired = self.preview(**request)
+            self.assertFalse(repaired["pack"]["integrity"]["fromCache"])
+            fetch.assert_awaited_once()
+            self.assertEqual(path.read_bytes(), content)
+            self.assertEqual(self.install(offline)["pack"]["sourceType"], "official")
             self.assertEqual(self.client.post("/api/term-packs/install", json={"packData": raw}).status_code, 409)
+
+    def test_numeric_downgrade_is_not_an_update(self):
+        self.assertFalse(market._has_update("1.10.0", "1.9.1"))
+        self.assertFalse(market._has_update("1.0", "v1.0.0"))
+        self.assertTrue(market._has_update("1.9.1", "1.10.0"))
+        self.assertTrue(market._has_update("spring", "summer"))
+
+    def test_only_pack_cache_files_are_evicted(self):
+        from app.extensions import pack_cache
+        with patch.object(pack_cache, "MAX_BYTES", 8):
+            pack_cache.store(b"old")
+            folder = self.folder / "cache/official-packs"
+            other = folder / "personal.pack"
+            other.write_bytes(b"unrelated")
+            os.utime(next(p for p in folder.glob("*.pack") if p != other), (1, 1))
+            self.assertTrue(pack_cache.store(b"newest"))
+            self.assertEqual(pack_cache.cached_digests(), {hashlib.sha256(b"newest").hexdigest()})
+            self.assertEqual(other.read_bytes(), b"unrelated")
 
     def test_mixed_v1_v2_retains_identity_and_permission(self):
         v2 = fixture()

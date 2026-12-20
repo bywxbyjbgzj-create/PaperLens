@@ -1,3 +1,4 @@
+import { createPaperFind, emptyFind } from './utils/paperFind'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { api, consumeSseStream } from './api/client'
@@ -76,7 +77,6 @@ import type {
   PageXref,
   Paper,
   PaperAnnotation,
-  PaperFindHit,
   PaperNotation,
   PaperUndoSnapshot,
   ReadStatus,
@@ -237,9 +237,8 @@ export default function App() {
   const [jumpTargetNy, setJumpTargetNy] = useState<number | null>(null)
   const [findOpen, setFindOpen] = useState(false)
   const [findQuery, setFindQuery] = useState('')
-  const [findHits, setFindHits] = useState<PaperFindHit[]>([])
-  const [activeFindIdx, setActiveFindIdx] = useState(0)
-  const [findLoading, setFindLoading] = useState(false)
+  const [find, setFind] = useState(emptyFind)
+  const findSession = useRef<ReturnType<typeof createPaperFind> | null>(null)
 
   const [toast, setToast] = useState<{
     message: string
@@ -515,8 +514,6 @@ export default function App() {
     setXrefsByPage({})
     xrefRequestedPagesRef.current.clear()
     setXrefHover(null)
-    setFindHits([])
-    setActiveFindIdx(0)
     setFindQuery('')
 
     if (!pid) {
@@ -602,48 +599,41 @@ export default function App() {
     }
   }, [activePaper?.id, notesReloadNonce])
 
-  // Debounced in-paper Ctrl+F PDF search
+  const findPageChange = useRef<(page: number) => void>(() => {})
+  const searchTerm = findQuery.trim()
   useEffect(() => {
     const pid = activePaper?.id
-    const q = findQuery.trim()
-    if (!findOpen || !pid || !q) {
-      setFindHits([])
-      setActiveFindIdx(0)
-      setFindLoading(false)
+    if (!findOpen || !pid || !searchTerm) {
+      setFind(emptyFind)
       return
     }
-    let cancelled = false
-    setFindLoading(true)
-    const timer = window.setTimeout(() => {
-      api
-        .findInPaper(pid, q, 150)
-        .then((res) => {
-          if (cancelled) return
-          const hits = res.hits ?? []
-          setFindHits(hits)
-          setActiveFindIdx(0)
-          if (hits.length > 0) {
-            setJumpTargetNy(hits[0].rect[1])
-            setJumpNonce((n) => n + 1)
-            if (hits[0].pageNum !== activePaper.lastReadPage) {
-              setPapers((prev) =>
-                prev.map((p) => (p.id === pid ? { ...p, lastReadPage: hits[0].pageNum } : p)),
-              )
-            }
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setFindHits([])
-        })
-        .finally(() => {
-          if (!cancelled) setFindLoading(false)
-        })
-    }, 220)
+    setFind({ ...emptyFind, loading: true })
+    let firstJump = true
+    const session = createPaperFind(
+      (cursor, signal) => api.findInPaper(pid, searchTerm, cursor, signal),
+      (state, hit) => {
+        setFind(state)
+        if (!hit) return
+        setJumpTargetNy(hit.rect[1])
+        setJumpNonce((n) => n + 1)
+        if (!firstJump) {
+          findPageChange.current(hit.pageNum)
+          return
+        }
+        firstJump = false
+        setPapers((prev) => prev.map((p) =>
+          p.id === pid && p.lastReadPage !== hit.pageNum ? { ...p, lastReadPage: hit.pageNum } : p,
+        ))
+      },
+    )
+    findSession.current = session
+    const timer = window.setTimeout(session.load, 220)
     return () => {
-      cancelled = true
+      session.dispose()
+      findSession.current = null
       window.clearTimeout(timer)
     }
-  }, [findOpen, findQuery, activePaper?.id])
+  }, [findOpen, searchTerm, activePaper?.id])
 
   const clearHoverTimers = useCallback(() => {
     if (hoverShowTimer.current) {
@@ -694,6 +684,10 @@ export default function App() {
     },
     [activePaper, handleSelectionChange],
   )
+
+  useEffect(() => {
+    findPageChange.current = handlePageChange
+  }, [handlePageChange])
 
   const handleZoomChange = useCallback(
     (next: number) => {
@@ -888,18 +882,18 @@ export default function App() {
 
       if (
         activeTab === 'reader' &&
-        !importOpen &&
-        !settingsOpen &&
-        !rulesOpen &&
-        !duplicatesOpen &&
-        !smartOrganizeState.open &&
-        !marketOpen &&
+        !anyModalOpen &&
+        !e.isComposing &&
         (e.ctrlKey || e.metaKey) &&
         !e.altKey &&
         e.key.toLowerCase() === 'f'
       ) {
         e.preventDefault()
         setFindOpen(true)
+        // The open effect won't run again if focus moved back to the PDF.
+        const input = document.querySelector<HTMLInputElement>('[data-find-bar] input')
+        input?.focus({ preventScroll: true })
+        input?.select()
         return
       }
 
@@ -991,6 +985,7 @@ export default function App() {
     pinnedHover,
     triggerMode,
     activeTab,
+    anyModalOpen,
     importOpen,
     settingsOpen,
     snipShortcut,
@@ -1185,21 +1180,6 @@ export default function App() {
       showToast(`已定位至第 ${clampedPage} 页`)
     },
     [papers, showToast],
-  )
-
-  const navigateFindHit = useCallback(
-    (delta: number) => {
-      if (!activePaper || findHits.length === 0) return
-      const nextIdx = (activeFindIdx + delta + findHits.length) % findHits.length
-      setActiveFindIdx(nextIdx)
-      const hit = findHits[nextIdx]
-      setJumpTargetNy(hit.rect[1])
-      setJumpNonce((n) => n + 1)
-      if (hit.pageNum !== activePaper.lastReadPage) {
-        handlePageChange(hit.pageNum)
-      }
-    },
-    [activePaper, findHits, activeFindIdx, handlePageChange],
   )
 
   const handleCreateAnnotation = useCallback(
@@ -2703,11 +2683,15 @@ export default function App() {
                 findOpen={findOpen}
                 findQuery={findQuery}
                 onFindQueryChange={setFindQuery}
-                findHits={findHits}
-                activeFindIdx={activeFindIdx}
-                findLoading={findLoading}
-                onFindNext={() => navigateFindHit(1)}
-                onFindPrev={() => navigateFindHit(-1)}
+                findHits={find.hits}
+                activeFindIdx={find.index}
+                findLoading={find.loading}
+                findMore={find.more}
+                findFailed={find.failed}
+                onFindRetry={() => findSession.current?.load()}
+                onFindPage={(page) => findSession.current?.jumpToPage(page)}
+                onFindNext={() => findSession.current?.move(1)}
+                onFindPrev={() => findSession.current?.move(-1)}
                 onCloseFind={() => setFindOpen(false)}
                 xrefsByPage={xrefsByPage}
                 onEnsurePageXrefs={handleEnsurePageXrefs}
