@@ -53,6 +53,7 @@ try {
         --workpath $workTarget `
         --distpath (Join-Path $BackendDir "dist") `
         --specpath (Join-Path $BackendDir "build") `
+        --add-data "$FrontendDir/src/components/marketplace/trial;app/extensions/trial" `
         --add-data "$BackendDir/app/extensions/catalog.json;app/extensions" `
         --hidden-import "uvicorn.logging" `
         --hidden-import "uvicorn.loops" `

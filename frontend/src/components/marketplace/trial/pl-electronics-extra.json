@@ -1,0 +1,132 @@
+{
+  "id": "pl-electronics-extra",
+  "name": "电磁学进阶（试用）",
+  "schemaVersion": 2,
+  "type": "term-pack",
+  "categories": [
+    "electronics"
+  ],
+  "domain": "electronics",
+  "version": "0.1.0",
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "licensing": {
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "QUDT v3.5.5 · QUDT.org (Ralph Hodgson, Steve Ray) · https://raw.githubusercontent.com/qudt/qudt-public-repo/v3.5.5/src/main/rdf/vocab/quantitykinds/VOCAB_QUDT-QUANTITY-KINDS-ALL.ttl · CC BY 4.0 · 选编原库中英文标签，自编中文简释。非官方版本。 中文译名经补译或校订，简释为 AI 草稿。"
+  },
+  "terms": [
+    {
+      "id": "pl-electronics-extra-electricquadrupolemoment",
+      "termEn": "Electric Quadrupole Moment",
+      "termZh": "电四极矩",
+      "briefDef": "描述电荷分布偏离球对称程度的二阶矩量，表征电荷体系的电四极场及其与外部场梯度的相互作用。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ElectricQuadrupoleMoment",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-extra-magneticmoment",
+      "termEn": "Magnetic Moment",
+      "termZh": "磁矩",
+      "briefDef": "描述磁偶极子磁性强弱和方向的矢量，可由电流回路面积与电流的乘积或磁化强度积分得到。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MagneticMoment",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-extra-magneticvectorpotential",
+      "termEn": "Magnetic Vector Potential",
+      "termZh": "磁向量势",
+      "briefDef": "旋度等于磁感应强度的矢量场量，在量子力学中还与带电粒子的相位有关。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MagneticVectorPotential",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-extra-mobility",
+      "termEn": "Mobility",
+      "termZh": "迁移率",
+      "briefDef": "带电粒子在单位电场作用下获得的平均漂移速度，反映其在介质中的输运能力。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Mobility",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-extra-apparentenergy",
+      "termEn": "Apparent Energy",
+      "termZh": "视在电能",
+      "briefDef": "交流系统中端电压有效值与电流有效值乘积对时间的积分，是视在功率的时间累积。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ApparentEnergy",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-extra-reactiveenergy",
+      "termEn": "Reactive Energy",
+      "termZh": "无功电能",
+      "briefDef": "交流电路中与电压正交的电流分量所对应功率对时间的积分，描述电场与磁场间周期性交换的能量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ReactiveEnergy",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    }
+  ],
+  "author": "PaperLens · QUDT",
+  "description": "中英对照 · AI 简释待审核。QUDT 双语标签，部分译名经校订。"
+}

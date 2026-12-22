@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from .. import db
 
-APP_VERSION = "1.8.3"
+APP_VERSION = "1.9.0"
 ExtensionType = Literal["term-pack", "plugin", "theme", "prompt-pack", "reading-template", "matrix-template"]
 
 

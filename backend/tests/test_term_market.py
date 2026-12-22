@@ -63,6 +63,35 @@ class TermMarket(unittest.TestCase):
         self.assertEqual(response.status_code, 200, response.text[:300])
         return response.json()
 
+    def test_coverage_alias_boundaries_and_scope(self):
+        from app.services.term_coverage import analyze, active
+        terms = [{"termEn":"Large Language Model", "aliases":["LLM"], "termZh":"大语言模型"}]
+        packs = {"language":[*terms, {"termEn":"Language Model"}],
+                 "physics":[{"termEn":"Speed of Sound","termZh":"音速"}, {"termEn":"Work"}]}
+        paper = {"title":"LLM 大语言模型", "fullTextClean":"large language model, 音速 related work LLMs"}
+        r = analyze(paper, terms, packs, set(), {})
+        self.assertEqual((r["covered"], r["total"]), (1, 2))
+        self.assertEqual(r["recommendations"][0]["examples"], ["Speed of Sound"])
+        self.assertEqual(analyze({"title":"LLMs"},terms,packs,set(),{})["total"], 0)
+        self.assertFalse(active({"id":"pack","enabled":True,"boundCollectionIds":["a"]},set()))
+        self.assertFalse(active({"id":"pack","enabled":False,"boundCollectionIds":[]},set()))
+
+    def test_paper_recommendation_after_install(self):
+        with db.get_conn() as conn:
+            pid = conn.execute("SELECT id FROM papers LIMIT 1").fetchone()[0]
+            conn.execute("UPDATE papers SET title=?, abstract_text='',full_text_clean=? WHERE id=?",
+                         ("Supervised Learning", "Fugacity and 逸度", pid))
+        url = "/api/term-packs/coverage/" + pid
+        first = self.client.get(url).json()
+        self.assertTrue(any(i["id"]=="pl-chemistry-extra" for i in first["recommendations"]))
+        pack = json.loads((Path(__file__).resolve().parents[2] / "frontend/src/components/marketplace/trial/pl-chemistry-extra.json").read_text("utf8"))
+        self.install(self.preview(packData=pack))
+        after = self.client.get(url).json()
+        self.assertEqual(first["total"],after["total"])
+        self.assertEqual(first["covered"]+1,after["covered"])
+        self.assertFalse(any(i["id"]=="pl-chemistry-extra" for i in after["recommendations"]))
+        self.assertEqual(self.client.get("/api/term-packs/coverage/not-found").status_code,404)
+
     def test_catalog_bundled_and_readonly(self):
         catalog = self.client.get("/api/term-packs/catalog").json()
         self.assertEqual(len(catalog["builtIn"]), 6)

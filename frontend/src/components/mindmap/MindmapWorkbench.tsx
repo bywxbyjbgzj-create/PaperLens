@@ -115,6 +115,10 @@ export function MindmapWorkbench({
   const [searchQuery, setSearchQuery] = useState('')
   const [filterKind, setFilterKind] = useState<NodeFilterKind>('all')
   const [moreOpen, setMoreOpen] = useState(false)
+  const [headingMode, setHeadingMode] = useState<'auto' | 'original' | 'both'>(() => {
+    const saved = localStorage.getItem('pl_mindmap_headings')
+    return saved === 'original' || saved === 'both' ? saved : 'auto'
+  })
   const [snapshotsExpanded, setSnapshotsExpanded] = useState(false)
   const [internalDrawerOpen, setInternalDrawerOpen] = useState(false)
   const drawerOpen = controlledDrawerOpen ?? internalDrawerOpen
@@ -261,7 +265,7 @@ export function MindmapWorkbench({
   }, [attachRefToBestNode, mindmap, onPendingAttachHandled, open, pendingAttach])
 
   const sourceTree = mindmap?.tree
-  const tree = useMemo(() => sourceTree ? localizeMindmap(sourceTree, lang) : null, [sourceTree, lang])
+  const tree = useMemo(() => sourceTree ? localizeMindmap(sourceTree, lang, headingMode) : null, [sourceTree, lang, headingMode])
 
   const activePageMatches = useMemo(() => {
     if (!tree) return []
@@ -584,6 +588,19 @@ export function MindmapWorkbench({
                   boxShadow: 'var(--popover-shadow)',
                 }}
               >
+                <label className="flex items-center justify-between px-2 py-1.5 gap-2 text-xs">
+                  {bi('目录标题', 'Headings')}
+                  <select data-mm-headings value={headingMode}
+                    style={{ background: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
+                    className="rounded p-1" onChange={event => {
+                      setHeadingMode(event.target.value as typeof headingMode)
+                      localStorage.setItem('pl_mindmap_headings', event.target.value)
+                    }}>
+                    <option value="auto">{bi('跟随界面', 'Interface')}</option>
+                    <option value="original">{bi('论文原文', 'Original')}</option>
+                    <option value="both">{bi('中英对照', 'Bilingual')}</option>
+                  </select>
+                </label>
                 {/* Quick Search (ultra-compact split) & Follow PDF Toggle */}
                 <div className="space-y-1">
                   {isCompact && (

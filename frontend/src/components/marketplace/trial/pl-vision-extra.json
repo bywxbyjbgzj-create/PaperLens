@@ -1,0 +1,204 @@
+{
+  "id": "pl-vision-extra",
+  "name": "计算机视觉网络层（试用）",
+  "schemaVersion": 2,
+  "type": "term-pack",
+  "categories": [
+    "vision"
+  ],
+  "domain": "vision",
+  "version": "0.1.0",
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "licensing": {
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "AIO 2026-07-22 · Christopher J. Mungall, J. Harry Caufield, Marcin P. Joachimiak, Mark A. Miller · https://raw.githubusercontent.com/berkeleybop/artificial-intelligence-ontology/397851c547d1c4d8f06ef184f63c1d40bc86937a/aio-base.json · CC BY 4.0 · 选编英文标签，补译中文并自编简释，规范空格。非官方版本。 中文译名经补译或校订，简释为 AI 草稿。"
+  },
+  "terms": [
+    {
+      "id": "pl-vision-extra-convolutionallayer",
+      "termEn": "Convolutional Layer",
+      "termZh": "卷积层",
+      "briefDef": "使用可学习卷积核在输入上滑动计算局部响应的神经网络层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/ConvolutionalLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-convolution2dlayer",
+      "termEn": "Convolution2D Layer",
+      "termZh": "二维卷积层",
+      "briefDef": "在图像或二维特征图上执行二维卷积运算以提取空间特征的网络层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/Convolution2DLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-poolinglayer",
+      "termEn": "Pooling Layer",
+      "termZh": "池化层",
+      "briefDef": "对局部区域特征进行下采样汇总，以降低特征图分辨率并保留主要信息的网络层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/PoolingLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-maxpooling2dlayer",
+      "termEn": "MaxPooling2D Layer",
+      "termZh": "二维最大池化层",
+      "briefDef": "在二维局部窗口中取最大值作为输出的下采样网络层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/MaxPooling2DLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-averagepooling2dlayer",
+      "termEn": "AveragePooling2D Layer",
+      "termZh": "二维平均池化层",
+      "briefDef": "在二维局部窗口中取平均值作为输出的下采样网络层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/AveragePooling2DLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-globalaveragepooling2dlayer",
+      "termEn": "GlobalAveragePooling2D Layer",
+      "termZh": "二维全局平均池化层",
+      "briefDef": "对二维特征图的每个通道在全部空间位置上求平均，得到通道向量的网络层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/GlobalAveragePooling2DLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-convolution2dtransposelayer",
+      "termEn": "Convolution2DTranspose Layer",
+      "termZh": "二维转置卷积层",
+      "briefDef": "按可学习卷积核对输入进行反向尺寸映射，将二维特征图放大输出的网络层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/Convolution2DTransposeLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-depthwiseconv2dlayer",
+      "termEn": "DepthwiseConv2D Layer",
+      "termZh": "二维逐通道卷积层",
+      "briefDef": "为每个输入通道分别施加独立二维卷积核，逐通道提取空间特征的网络层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/DepthwiseConv2DLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-separableconvolution2dlayer",
+      "termEn": "SeparableConvolution2D Layer",
+      "termZh": "二维可分离卷积层",
+      "briefDef": "依次执行逐通道空间卷积与逐点通道混合的二维卷积层，可减少计算量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/SeparableConvolution2DLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-imageaugmentationlayer",
+      "termEn": "Image Augmentation Layer",
+      "termZh": "图像增强层",
+      "briefDef": "在训练时对图像施加随机变换以增加样本多样性的预处理网络层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/ImageAugmentationLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    }
+  ],
+  "author": "PaperLens · AIO",
+  "description": "中英对照 · AI 简释待审核。AIO 英文标签，AI 补译中文。"
+}

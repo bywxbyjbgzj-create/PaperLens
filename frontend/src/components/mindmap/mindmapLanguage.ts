@@ -52,11 +52,16 @@ for (const [chinese, english] of headings) {
   if (!en.has(chinese)) en.set(chinese, english)
 }
 
-function displayTitle(node: MindmapNode, english: boolean) {
+function displayTitle(node: MindmapNode, english: boolean, mode: 'auto' | 'original' | 'both') {
   const { id, title } = node
   if (/^n_toc_\d+$/.test(id)) {
     const prefix = /^(?:(?:\d+(?:\.\d+)*|[IVXLCDM]+)[.、:]?\s+|第[一二三四五六七八九十0-9]+章\s*)/i.exec(title)?.[0] ?? ''
     const heading = key(title.slice(prefix.length).replace(/[.。:]$/, ''))
+    if (mode === 'original') return title
+    if (mode === 'both') {
+      const alternative = en.get(heading) ?? zh.get(heading)
+      return alternative ? title + ' · ' + alternative : title
+    }
     const translated = (english ? en : zh).get(heading)
     return translated ? prefix + translated : title
   }
@@ -66,12 +71,12 @@ function displayTitle(node: MindmapNode, english: boolean) {
 }
 
 // Stored nodes remain the source for editing, undo and persistence.
-export function localizeMindmap(tree: MindmapTree, lang: 'zh-CN' | 'en'): MindmapTree {
+export function localizeMindmap(tree: MindmapTree, lang: 'zh-CN' | 'en', mode: 'auto' | 'original' | 'both' = 'auto'): MindmapTree {
   const english = lang === 'en'
   let nodes: MindmapTree['nodes'] | undefined
   for (const node of Object.values(tree.nodes)) {
     if (node.provenance !== 'skeleton' || node.userLocked) continue
-    const title = displayTitle(node, english)
+    const title = displayTitle(node, english, mode)
     const summary = node.id === 'n_empty_notes' && emptyHint.includes(node.summary)
       ? emptyHint[english ? 1 : 0] : node.summary
     if (title === node.title && summary === node.summary) continue

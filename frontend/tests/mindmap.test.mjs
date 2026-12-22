@@ -200,6 +200,8 @@ test('localized headings keep numbering, source search and original data', () =>
   tree.nodes[id] = { ...tree.nodes.n_p1, id, provenance: 'skeleton', title: '2.1 RELATED WORK' }
   const view = localizeMindmap(tree, 'zh-CN')
   assert.equal(view.nodes[id].title, '2.1 相关工作')
+  assert.equal(localizeMindmap(tree, 'zh-CN', 'original').nodes[id].title, '2.1 RELATED WORK')
+  assert.equal(localizeMindmap(tree, 'zh-CN', 'both').nodes[id].title, '2.1 RELATED WORK · 相关工作')
   assert.equal(tree.nodes[id].title, '2.1 RELATED WORK')
   for (const query of ['related work', '相关工作']) {
     assert.ok(searchMindmap(view, query, 'all', tree).has(id))

@@ -1,0 +1,114 @@
+{
+  "id": "pl-chemistry-extra",
+  "name": "化学热力学（试用）",
+  "schemaVersion": 2,
+  "type": "term-pack",
+  "categories": [
+    "chemistry"
+  ],
+  "domain": "chemistry",
+  "version": "0.1.0",
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "licensing": {
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "QUDT v3.5.5 · QUDT.org (Ralph Hodgson, Steve Ray) · https://raw.githubusercontent.com/qudt/qudt-public-repo/v3.5.5/src/main/rdf/vocab/quantitykinds/VOCAB_QUDT-QUANTITY-KINDS-ALL.ttl · CC BY 4.0 · 选编原库中英文标签，自编中文简释。非官方版本。 中文译名经补译或校订，简释为 AI 草稿。"
+  },
+  "terms": [
+    {
+      "id": "pl-chemistry-extra-chemicalpotential",
+      "termEn": "Chemical Potential",
+      "termZh": "化学势",
+      "briefDef": "等温等压条件下向系统中可逆加入少量某组分时体系自由能的变化，反映该组分在相间转移的倾向。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ChemicalPotential",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-chemistry-extra-fugacity",
+      "termEn": "Fugacity",
+      "termZh": "逸度",
+      "briefDef": "修正真实气体非理想性的等效压力热力学量，使实际气体的化学势可沿用理想气体的表达形式。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Fugacity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-chemistry-extra-molarmass",
+      "termEn": "Molar Mass",
+      "termZh": "摩尔质量",
+      "briefDef": "单位物质的量的物质所具有的质量，数值上等于该物质的相对分子质量乘以摩尔质量常数。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MolarMass",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-chemistry-extra-molarvolume",
+      "termEn": "Molar Volume",
+      "termZh": "摩尔体积",
+      "briefDef": "单位物质的量的物质在给定温度和压力下所占有的体积。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MolarVolume",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-chemistry-extra-osmoticpressure",
+      "termEn": "Osmotic Pressure",
+      "termZh": "渗透压",
+      "briefDef": "为阻止溶剂经半透膜由纯溶剂侧向溶液侧净渗透而需在溶液侧施加的附加压强差。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/OsmoticPressure",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    }
+  ],
+  "author": "PaperLens · QUDT",
+  "description": "中英对照 · AI 简释待审核。QUDT 双语标签，部分译名经校订。"
+}

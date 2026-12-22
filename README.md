@@ -3,7 +3,7 @@
 **Local-First Academic Paper Reader, Grounded Terminology Workbench & Safe Zotero Companion.**  
 **本地优先（Local-First）科研论文精读、严谨术语悬停知识库与 Zotero 无损混合联动工作台。**
 
-![Version](https://img.shields.io/badge/version-v1.8.3-c46a4a) ![License](https://img.shields.io/badge/license-AGPL--3.0--only-4f7a65) ![Platform](https://img.shields.io/badge/platform-Windows%20(NSIS)-5b6e82)
+![Version](https://img.shields.io/badge/version-v1.9.0-c46a4a) ![License](https://img.shields.io/badge/license-AGPL--3.0--only-4f7a65) ![Platform](https://img.shields.io/badge/platform-Windows%20(NSIS)-5b6e82)
 
 [下载 Windows x64 安装包及对应源码](https://github.com/bywxbyjbgzj-create/PaperLens/releases/latest) · [使用说明](docs/使用说明书.md) · [更新日志](docs/CHANGELOG.md)
 
@@ -81,8 +81,8 @@ Set-Location ..
 .\start.ps1
 ```
 
-### Fast Local Frontend Override (API v1.8.3)
-When modifying only `frontend/` against a matching `1.8.3` backend:
+### Fast Local Frontend Override (API v1.9.0)
+When modifying only `frontend/` against a matching `1.9.0` backend:
 ```powershell
 .\update_frontend.ps1
 ```
@@ -91,7 +91,7 @@ When modifying only `frontend/` against a matching `1.8.3` backend:
 ```powershell
 .\build_desktop.ps1
 ```
-The Windows x64 installer is written to `release\PaperLens-Setup-1.8.3.exe`. Close the previous version before upgrading. See [SOURCE.md](SOURCE.md) for prerequisites, pinned dependencies, source archives and release checks.
+The Windows x64 installer is written to `release\PaperLens-Setup-1.9.0.exe`. Close the previous version before upgrading. See [SOURCE.md](SOURCE.md) for prerequisites, pinned dependencies, source archives and release checks.
 
 More details in [使用说明书.md](./docs/使用说明书.md), [CHANGELOG.md](./docs/CHANGELOG.md), and [SECURITY.md](./SECURITY.md).
 

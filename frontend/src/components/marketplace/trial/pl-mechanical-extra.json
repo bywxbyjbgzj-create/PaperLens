@@ -1,0 +1,150 @@
+{
+  "id": "pl-mechanical-extra",
+  "name": "机械与流体（试用）",
+  "schemaVersion": 2,
+  "type": "term-pack",
+  "categories": [
+    "mechanical"
+  ],
+  "domain": "mechanical",
+  "version": "0.1.0",
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "licensing": {
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "QUDT v3.5.5 · QUDT.org (Ralph Hodgson, Steve Ray) · https://raw.githubusercontent.com/qudt/qudt-public-repo/v3.5.5/src/main/rdf/vocab/quantitykinds/VOCAB_QUDT-QUANTITY-KINDS-ALL.ttl · CC BY 4.0 · 选编原库中英文标签，自编中文简释。非官方版本。 中文译名经补译或校订，简释为 AI 草稿。"
+  },
+  "terms": [
+    {
+      "id": "pl-mechanical-extra-force",
+      "termEn": "Force",
+      "termZh": "力",
+      "briefDef": "物体之间的相互作用，可使物体改变运动状态或发生形变，是既有大小又有方向的矢量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Force",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-mechanical-extra-dynamicviscosity",
+      "termEn": "Dynamic Viscosity",
+      "termZh": "动力粘度",
+      "briefDef": "描述流体内部抵抗相邻流层相对滑动的量，等于剪切应力与速度梯度之比。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/DynamicViscosity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-mechanical-extra-kinematicviscosity",
+      "termEn": "Kinematic Viscosity",
+      "termZh": "运动粘度",
+      "briefDef": "流体的动力粘度与其密度之比，反映流体在重力等作用下流动时动量的扩散能力。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/KinematicViscosity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-mechanical-extra-efficiency",
+      "termEn": "Efficiency",
+      "termZh": "效率",
+      "briefDef": "有用输出与相应总输入之比，用于衡量能量转换过程或装置的有效程度。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Efficiency",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-mechanical-extra-machnumber",
+      "termEn": "Mach Number",
+      "termZh": "马赫数",
+      "briefDef": "物体运动速度或流体流速与当地声速之比，用于描述流动的可压缩性程度。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MachNumber",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-mechanical-extra-speedofsound",
+      "termEn": "Speed of Sound",
+      "termZh": "音速",
+      "briefDef": "弹性介质中微弱压力扰动传播的速度，随介质的性质及其状态而变。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/SpeedOfSound",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-mechanical-extra-secondmomentofarea",
+      "termEn": "Second Moment of Area",
+      "termZh": "截面二次轴矩",
+      "briefDef": "截面上各面积微元到指定轴距离平方的积分，用于表征截面抵抗弯曲的几何特性。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/SecondMomentOfArea",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    }
+  ],
+  "author": "PaperLens · QUDT",
+  "description": "中英对照 · AI 简释待审核。QUDT 双语标签，部分译名经校订。"
+}

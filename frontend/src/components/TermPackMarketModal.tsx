@@ -40,11 +40,14 @@ import { getCollectionPath } from '../utils/collections'
 import { CollectionPicker } from './CollectionPicker'
 
 import { Catalog, categoriesFor, type CatalogFilter } from './marketplace/Catalog'
+import { Coverage } from './marketplace/Coverage'
 import { CsvImportMapper } from './marketplace/CsvImportMapper'
 import { PackDetail } from './marketplace/PackDetail'
 import './marketplace/market.css'
 
 interface TermPackMarketModalProps {
+  papers: import('../types').Paper[]
+  currentId?: string
   initialImport?: Record<string, unknown>
   isOpen: boolean
   onClose: () => void
@@ -78,6 +81,7 @@ const RESOLUTION_STYLE: Record<
 }
 
 export function TermPackMarketModal({
+  papers, currentId,
   initialImport,
   isOpen,
   onClose,
@@ -88,7 +92,8 @@ export function TermPackMarketModal({
   onToast,
 }: TermPackMarketModalProps) {
   const { bi } = useI18n()
-  const [tab, setTab] = useState<'discover' | 'installed' | 'generate' | 'sources'>('discover')
+  const [tab, setTab] = useState<'discover' | 'installed' | 'generate' | 'sources' | 'coverage'>('discover')
+  const [analysisId, setAnalysisId] = useState(currentId || papers[0]?.id || '')
   const [catalog, setCatalog] = useState<TermPackCatalogResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [busyPackId, setBusyPackId] = useState<string | null>(null)
@@ -161,7 +166,7 @@ export function TermPackMarketModal({
   }, [isOpen, activeCollectionId, loadCatalog])
 
   const allCatalogPacks = useMemo(() => catalog ? [
-    ...catalog.official, ...(catalog.officialConfigured ? [] : trialItems(catalog.installed)), ...catalog.builtIn, ...catalog.registries.flatMap(r => r.cachedPacks),
+    ...catalog.official, ...trialItems(catalog.installed, catalog.officialConfigured).filter(t => !catalog.official.some(o => o.id === t.id)), ...catalog.builtIn, ...catalog.registries.flatMap(r => r.cachedPacks),
   ] : [], [catalog])
   const groups = useMemo(() => categoriesFor(catalog?.categories || [], allCatalogPacks), [catalog, allCatalogPacks])
   const installedPacks = catalog?.installed ?? []
@@ -298,7 +303,7 @@ export function TermPackMarketModal({
       setPreview(null)
       setInstalledQuery('')
       setOnlyImported(false)
-      setTab('installed')
+      if (tab !== 'coverage') setTab('installed')
       await loadCatalog()
     } catch (err) {
       setError(err instanceof Error ? err.message : '安装失败')
@@ -529,7 +534,7 @@ export function TermPackMarketModal({
       await loadCatalog(false)
       setInstalledQuery('')
       setOnlyImported(false)
-      setTab('installed')
+      if (tab !== 'coverage') setTab('installed')
     } catch (err) {
       onToast(err instanceof Error ? err.message : '保存术语包失败')
     } finally {
@@ -575,6 +580,9 @@ export function TermPackMarketModal({
             <button aria-pressed={tab === 'discover' && !categoryFilter} onClick={() => navigate('discover')}>
               <Layers3 size={15} />{bi('全部学科', 'Browse')}<span>{allCatalogPacks.length}</span>
             </button>
+            <button aria-pressed={tab === 'coverage'} onClick={() => navigate('coverage')}>
+              <Sparkles size={15} />{bi('论文覆盖率', 'Paper coverage')}
+            </button>
             <button aria-pressed={tab === 'installed'} onClick={() => navigate('installed')}>
               <Package size={15} />{bi('已安装', 'Installed')}<span>{installedPacks.length}</span>
             </button>
@@ -606,6 +614,9 @@ export function TermPackMarketModal({
               activeId={activeCollectionId} busy={!!busyPackId} onInstall={installPreview}
               onBack={() => { setPreview(null); setError('') }} /> :
             <div className="market-body">
+              {tab === 'coverage' && <Coverage papers={papers} id={analysisId} select={setAnalysisId}
+                items={allCatalogPacks} loading={loading} installed={() => navigate('installed')}
+                preview={item => void openPreview(previewRequestFor(item))} />}
               {tab === 'discover' && catalog?.officialConfigured && (
                 <div className="mk-muted mb-3" role="status">
                   {loading ? bi('正在读取术语包目录…', 'Loading catalog…') :

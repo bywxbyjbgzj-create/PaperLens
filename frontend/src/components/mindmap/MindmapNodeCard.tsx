@@ -265,7 +265,7 @@ export function MindmapNodeCard({
                 : depth === 1
                   ? 'font-editorial text-[13px] font-semibold leading-[1.35]'
                   : 'font-ui text-[12.5px] font-medium leading-[1.38]'
-            } ${/\$|\\[([]/.test(node.title) ? '' : depth === 0 ? 'line-clamp-3' : 'line-clamp-2'}`}
+            } ${/\$|\\[([]/.test(node.title) || node.title.includes(' · ') ? '' : depth === 0 ? 'line-clamp-3' : 'line-clamp-2'}`}
             style={{ color: 'var(--text-primary)' }}
           >
             <span className="mm-formula-text"><InlineMathText text={compactMath(node.title)} query={searchQuery} /></span>

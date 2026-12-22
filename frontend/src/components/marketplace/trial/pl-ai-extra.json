@@ -1,0 +1,210 @@
+{
+  "id": "pl-ai-extra",
+  "name": "机器学习方法（试用）",
+  "schemaVersion": 2,
+  "type": "term-pack",
+  "categories": [
+    "AI"
+  ],
+  "domain": "AI",
+  "version": "0.1.0",
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "licensing": {
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "AIO 2026-07-22 · Christopher J. Mungall, J. Harry Caufield, Marcin P. Joachimiak, Mark A. Miller · https://raw.githubusercontent.com/berkeleybop/artificial-intelligence-ontology/397851c547d1c4d8f06ef184f63c1d40bc86937a/aio-base.json · CC BY 4.0 · 选编英文标签，补译中文并自编简释，规范空格。非官方版本。 中文译名经补译或校订，简释为 AI 草稿。"
+  },
+  "terms": [
+    {
+      "id": "pl-ai-extra-deepneuralnetwork",
+      "termEn": "Deep Neural Network",
+      "termZh": "深度神经网络",
+      "briefDef": "包含多个隐藏层的人工神经网络，通过逐层变换学习复杂的数据表示。",
+      "aliases": [
+        "DNN"
+      ],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/DeepNeuralNetwork",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-perceptron",
+      "termEn": "Perceptron",
+      "termZh": "感知机",
+      "briefDef": "对输入特征加权求和后经激活函数输出预测结果的单层神经元模型。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/Perceptron",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-decisiontree",
+      "termEn": "Decision Tree",
+      "termZh": "决策树",
+      "briefDef": "依据特征条件逐层划分样本空间，并以叶节点给出预测结果的树形模型。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/DecisionTree",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-randomforest",
+      "termEn": "Random Forest",
+      "termZh": "随机森林",
+      "briefDef": "基于随机抽样的样本与特征训练多棵决策树，并综合其结果进行预测的集成模型。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/RandomForest",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-supportvectormachine",
+      "termEn": "Support Vector Machine",
+      "termZh": "支持向量机",
+      "briefDef": "在特征空间中寻找最大间隔分离超平面，并可用核函数处理非线性数据的分类方法。",
+      "aliases": [
+        "SVM"
+      ],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/SupportVectorMachine",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-ensemblelearning",
+      "termEn": "Ensemble Learning",
+      "termZh": "集成学习",
+      "briefDef": "通过组合多个基学习器的预测来提升泛化能力和稳定性的机器学习方法。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/EnsembleLearning",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-contrastivelearning",
+      "termEn": "Contrastive Learning",
+      "termZh": "对比学习",
+      "briefDef": "通过缩小正样本对表征距离、扩大负样本对表征距离来学习特征的训练方法。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/ContrastiveLearning",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-selfsupervisedlearning",
+      "termEn": "Self-supervised Learning",
+      "termZh": "自监督学习",
+      "briefDef": "利用数据自身构造监督信号，无需人工标注即可学习表征的机器学习范式。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/SelfsupervisedLearning",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-principalcomponentanalysis",
+      "termEn": "Principal Component Analysis",
+      "termZh": "主成分分析",
+      "briefDef": "将数据线性投影到方差最大的若干正交方向，以在降维时尽量保留信息的方法。",
+      "aliases": [
+        "PCA"
+      ],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/PrincipalComponentAnalysis",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-clustering",
+      "termEn": "Clustering",
+      "termZh": "聚类",
+      "briefDef": "根据样本相似性将其划分为若干簇，使簇内样本相近、簇间样本相异的无监督方法。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/Clustering",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    }
+  ],
+  "author": "PaperLens · AIO",
+  "description": "中英对照 · AI 简释待审核。AIO 英文标签，AI 补译中文。"
+}

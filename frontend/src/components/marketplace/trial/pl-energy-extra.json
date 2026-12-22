@@ -1,0 +1,186 @@
+{
+  "id": "pl-energy-extra",
+  "name": "能源与热学（试用）",
+  "schemaVersion": 2,
+  "type": "term-pack",
+  "categories": [
+    "energy"
+  ],
+  "domain": "energy",
+  "version": "0.1.0",
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "licensing": {
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "QUDT v3.5.5 · QUDT.org (Ralph Hodgson, Steve Ray) · https://raw.githubusercontent.com/qudt/qudt-public-repo/v3.5.5/src/main/rdf/vocab/quantitykinds/VOCAB_QUDT-QUANTITY-KINDS-ALL.ttl · CC BY 4.0 · 选编原库中英文标签，自编中文简释。非官方版本。 中文译名经补译或校订，简释为 AI 草稿。"
+  },
+  "terms": [
+    {
+      "id": "pl-energy-extra-energy",
+      "termEn": "Energy",
+      "termZh": "能量",
+      "briefDef": "表征系统做功或引起状态变化能力的物理量，与系统的运动、位置、组成或场分布有关。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Energy",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-energy-extra-internalenergy",
+      "termEn": "Internal Energy",
+      "termZh": "内能",
+      "briefDef": "热力学系统内部所有微观粒子的动能与相互作用势能之总和。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/InternalEnergy",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-energy-extra-heat",
+      "termEn": "Heat",
+      "termZh": "热量",
+      "briefDef": "因温度差而在系统与环境之间传递的能量形式，是过程量而非系统固有的状态量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Heat",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-energy-extra-work",
+      "termEn": "Work",
+      "termZh": "功",
+      "briefDef": "力沿位移的累积效应或广义力与其共轭位移变化的乘积，是能量传递或转化的一种方式。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Work",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-energy-extra-gibbsenergy",
+      "termEn": "Gibbs Energy",
+      "termZh": "吉布斯自由能",
+      "briefDef": "定义为焓减去热力学温度与熵的乘积，在等温等压条件下其减少量可衡量过程的自发趋势。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/GibbsEnergy",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-energy-extra-helmholtzenergy",
+      "termEn": "Helmholtz Energy",
+      "termZh": "亥姆霍兹自由能",
+      "briefDef": "定义为内能减去热力学温度与熵的乘积，在等温等容条件下其减少量可衡量过程的自发趋势。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/HelmholtzEnergy",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-energy-extra-radiantenergy",
+      "termEn": "Radiant Energy",
+      "termZh": "辐射能",
+      "briefDef": "以电磁波形式传播和携带的能量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/RadiantEnergy",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-energy-extra-isentropicexponent",
+      "termEn": "Isentropic Exponent",
+      "termZh": "绝热指数",
+      "briefDef": "定压热容与定容热容之比，也描述理想气体可逆绝热过程中状态量之间的相对变化关系。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/IsentropicExponent",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-energy-extra-thermalresistance",
+      "termEn": "Thermal Resistance",
+      "termZh": "热阻",
+      "briefDef": "单位热流量通过传热路径所引起的温度差，反映该路径对热量传递的阻碍程度。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ThermalResistance",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    }
+  ],
+  "author": "PaperLens · QUDT",
+  "description": "中英对照 · AI 简释待审核。QUDT 双语标签，部分译名经校订。"
+}

@@ -1,0 +1,186 @@
+{
+  "id": "pl-physics-extra",
+  "name": "波动与物理（试用）",
+  "schemaVersion": 2,
+  "type": "term-pack",
+  "categories": [
+    "physics"
+  ],
+  "domain": "physics",
+  "version": "0.1.0",
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "licensing": {
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "QUDT v3.5.5 · QUDT.org (Ralph Hodgson, Steve Ray) · https://raw.githubusercontent.com/qudt/qudt-public-repo/v3.5.5/src/main/rdf/vocab/quantitykinds/VOCAB_QUDT-QUANTITY-KINDS-ALL.ttl · CC BY 4.0 · 选编原库中英文标签，自编中文简释。非官方版本。 中文译名经补译或校订，简释为 AI 草稿。"
+  },
+  "terms": [
+    {
+      "id": "pl-physics-extra-planeangle",
+      "termEn": "Plane Angle",
+      "termZh": "平面角",
+      "briefDef": "两条射线在平面内张开的程度，通常以弧度或度度量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/PlaneAngle",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-extra-solidangle",
+      "termEn": "Solid Angle",
+      "termZh": "立体角",
+      "briefDef": "从一点出发的射线在空间中张开的范围，等于相应锥面在单位球面上截取的面积。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/SolidAngle",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-extra-angularwavenumber",
+      "termEn": "Angular Wavenumber",
+      "termZh": "角波数",
+      "briefDef": "波数乘以两倍圆周率，表示波在单位距离内相位的变化量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/AngularWavenumber",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-extra-wavenumber",
+      "termEn": "Wavenumber",
+      "termZh": "波数",
+      "briefDef": "沿波传播方向单位距离内包含的完整波数，等于波长的倒数。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Wavenumber",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-extra-spin",
+      "termEn": "Spin",
+      "termZh": "自旋",
+      "briefDef": "粒子内禀的角动量，具有量子化特征，与粒子的轨道运动无关。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Spin",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-extra-restmass",
+      "termEn": "Rest Mass",
+      "termZh": "静止质量",
+      "briefDef": "物体在其静止参考系中测得的固有质量，是相对论意义下不变的质量量度。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/RestMass",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-extra-speedoflight",
+      "termEn": "Speed of Light",
+      "termZh": "光速",
+      "briefDef": "电磁波在真空中传播的速度，是物理学中的基本常数。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/SpeedOfLight",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-extra-curietemperature",
+      "termEn": "Curie Temperature",
+      "termZh": "居里点",
+      "briefDef": "铁磁或亚铁磁材料失去自发磁化并转变为顺磁态的临界温度。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/CurieTemperature",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-extra-nucleonnumber",
+      "termEn": "Nucleon Number",
+      "termZh": "质量数",
+      "briefDef": "原子核中质子数与中子数之和，即核子的总数。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/NucleonNumber",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    }
+  ],
+  "author": "PaperLens · QUDT",
+  "description": "中英对照 · AI 简释待审核。QUDT 双语标签，部分译名经校订。"
+}

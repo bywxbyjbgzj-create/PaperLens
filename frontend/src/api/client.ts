@@ -503,6 +503,13 @@ export const api = {
       method: 'DELETE',
     }),
 
+  paperCoverage: (id: string, signal: AbortSignal) =>
+    requestJson<{
+      total: number; covered: number; fullText: boolean; scanned: number
+      details: { name: string; hits: number; covered: boolean }[]
+      recommendations: { id: string; gain: number; examples: string[]; installed: boolean }[]
+    }>(`/api/term-packs/coverage/${encodeURIComponent(id)}`, { signal }),
+
   getTermPackCatalog: (refresh = false) =>
     requestJson<TermPackCatalogResponse>(`/api/term-packs/catalog?refresh=${refresh}`),
 

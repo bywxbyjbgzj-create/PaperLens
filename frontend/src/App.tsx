@@ -3122,6 +3122,8 @@ export default function App() {
         {marketOpen && (
           <TermPackMarketModal
             isOpen={marketOpen}
+            papers={papers}
+            currentId={activePaper?.id}
             initialImport={marketImport}
             onClose={() => { setMarketOpen(false); setMarketImport(undefined) }}
             collections={collections}

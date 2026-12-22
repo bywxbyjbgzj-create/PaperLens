@@ -1,3 +1,11 @@
+import aiExtra from './trial/pl-ai-extra.json'
+import visionExtra from './trial/pl-vision-extra.json'
+import nlpExtra from './trial/pl-nlp-extra.json'
+import chemistryExtra from './trial/pl-chemistry-extra.json'
+import mechanicalExtra from './trial/pl-mechanical-extra.json'
+import energyExtra from './trial/pl-energy-extra.json'
+import physicsExtra from './trial/pl-physics-extra.json'
+import electronicsExtra from './trial/pl-electronics-extra.json'
 import type { CatalogPackItem, TermPack, PackRequest } from '../../types'
 import ai from './trial/pl-ai-basic.json'
 import physics from './trial/pl-physics-basic.json'
@@ -5,6 +13,7 @@ import electronics from './trial/pl-electronics-basic.json'
 
 // Offline trial packs use the standard local preview path, without signed-source privileges.
 const trials = [
+  aiExtra, visionExtra, nlpExtra, chemistryExtra, mechanicalExtra, energyExtra, physicsExtra, electronicsExtra,
   { ...ai, nameEn: 'Machine Learning Basics', author: 'PaperLens · AIO',
     description: 'AIO 机器学习与神经网络术语。中文译名及简释由 AI 起草，待审核。' },
   { ...physics, nameEn: 'Basic Physical Quantities', author: 'PaperLens · QUDT',
@@ -13,11 +22,11 @@ const trials = [
     description: 'QUDT 电磁与交流电路双语术语。AI 简释待审核。' },
 ]
 
-export function trialItems(installed: TermPack[]): CatalogPackItem[] {
-  return trials.map(p => {
+export function trialItems(installed: TermPack[], officialConfigured: boolean): CatalogPackItem[] {
+  return trials.filter(p => !officialConfigured || p.id.endsWith('-extra')).map(p => {
     const local = installed.find(i => i.id === p.id)
     return {
-      id: p.id, version: p.version, name: p.name, nameEn: p.nameEn, author: p.author,
+      id: p.id, version: p.version, name: p.name, nameEn: 'nameEn' in p ? p.nameEn : undefined, author: p.author,
       domain: p.domain, category: p.categories[0], categories: p.categories,
       license: p.licensing.license, languages: p.languages, description: p.description,
       tags: p.terms.flatMap(t => [t.termEn, t.termZh, ...t.aliases]),

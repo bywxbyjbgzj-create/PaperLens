@@ -93,6 +93,16 @@ def _has_update(installed: str, available: str) -> bool:
     return bool(available and available != installed)
 
 
+@router.get("/coverage/{paper_id}")
+async def paper_coverage(paper_id: str):
+    from starlette.concurrency import run_in_threadpool
+    from ..services.term_coverage import report
+    result = await run_in_threadpool(report, paper_id, await catalog.official_catalog())
+    if result is None:
+        raise HTTPException(404, "论文不存在")
+    return result
+
+
 @router.get("/catalog")
 async def get_term_pack_catalog(refresh: bool = False):
     installed = db.list_term_packs()
