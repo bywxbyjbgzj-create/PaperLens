@@ -118,6 +118,7 @@ test('reparentNode blocks cycles while moving valid subtrees cleanly', () => {
   assert.ok(moved)
   assert.equal(moved.nodes[c1.createdId].parentId, 'n_p1')
   assert.equal(moved.nodes[c1.createdId].userLocked, true)
+
 })
 
 test('tree edits auto-set userLocked, delete refuses root, and findNodesForPage ranks deepest exact hit first', () => {
@@ -229,4 +230,29 @@ test('display formulas render inline once while preserving subsequent symbols', 
   assert.equal(compactSummary('$x$', '$$y$$'), '\\(y\\)')
   assert.equal(compactMath('\\[\\frac{1}{2}\\]'), '\\(\\frac{1}{2}\\)')
   assert.equal(compactMath('普通文字 $x$'), '普通文字 $x$')
+})
+
+test('300-node mindmap layout completes quickly without NaN bounds', () => {
+  let tree = makeBaseTree()
+  const branches = ['n_p1', 'n_p2']
+  let created = 0
+  while (created < 297) {
+    const parentId = branches[created % branches.length]
+    const res = addChildNode(tree, parentId, {
+      title: `Node ${created} $\\alpha_{${created}} + \\beta$`,
+      summary: 'Synthetic node for layout stress test.',
+      pageStart: (created % 10) + 1,
+      pageEnd: (created % 10) + 1,
+    })
+    tree = res.tree
+    if (created < 40) branches.push(res.createdId)
+    created++
+  }
+  const t0 = performance.now()
+  const layout = computeTidyTreeLayout(tree, {})
+  const elapsedMs = performance.now() - t0
+  assert.equal(layout.nodes.length, 300)
+  assert.ok(Number.isFinite(layout.bounds.width) && layout.bounds.width > 0)
+  assert.ok(Number.isFinite(layout.bounds.height) && layout.bounds.height > 0)
+  assert.ok(elapsedMs < 2000, `300-node layout took too long: ${elapsedMs}ms`)
 })

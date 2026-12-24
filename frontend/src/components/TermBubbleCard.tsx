@@ -76,6 +76,9 @@ export function TermBubbleCard({
   const [savedDirty, setSavedDirty] = useState(false)
   const [saveBusy, setSaveBusy] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [favLocal, setFavLocal] = useState<boolean | null>(null)
+  const [masteredLocal, setMasteredLocal] = useState<boolean | null>(null)
+  const [copiedLabel, setCopiedLabel] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
   const requestSeqRef = useRef(0)
   const pinnedRef = useRef(pinned)
@@ -125,6 +128,9 @@ export function TermBubbleCard({
     setAutoNote(restored.autoNote)
     setSavedNote(restored.savedNote)
     setSavedDirty(restored.savedDirty)
+    setFavLocal(null)
+    setMasteredLocal(null)
+    setCopiedLabel(false)
   }, [draftKey])
 
   useEffect(() => {
@@ -344,8 +350,13 @@ export function TermBubbleCard({
             <div className="flex items-baseline gap-1.5 flex-wrap">
               <span className="text-[13px] font-semibold tracking-tight">{term.termEn}</span>
               <span className="text-xs font-medium" style={{ color: 'var(--accent)' }}>
-                {term.termZh}
+                {term.hasTranslation === false ? bi('暂无译名', 'No translation') : term.termZh}
               </span>
+              {term.entryLevel === 'basic' && (
+                <span className="px-1 py-0.5 rounded text-[9.5px] leading-none" style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-muted)' }}>
+                  {bi('基础双语', 'Basic')}
+                </span>
+              )}
               {term.hasPersonalOverride && (
                 <span
                   className="px-1 py-0.5 rounded text-[9.5px] leading-none"
@@ -403,27 +414,87 @@ export function TermBubbleCard({
 
         <div
           className={`text-[12.5px] leading-[1.58] font-editorial ${expanded ? '' : 'line-clamp-2'}`}
-          style={{ color: 'var(--text-primary)' }}
+          style={{ color: term.briefDef ? 'var(--text-primary)' : 'var(--text-muted)' }}
         >
-          <MathText text={term.briefDef} compactBlocks />
+          {term.briefDef ? (
+            <MathText text={term.briefDef} compactBlocks />
+          ) : (
+            <div className="flex items-center gap-2 flex-wrap">
+              <span>{bi('已有译名，暂无释义', 'Translation available, no definition yet')}</span>
+              {!aiLoading && turns.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => ask(bi(`请简明解释学术术语「${term.termEn}」（${term.termZh}）的核心含义。`, `Briefly explain the academic term "${term.termEn}" (${term.termZh}).`))}
+                  className="px-1.5 py-0.5 rounded text-[10.5px] font-ui font-medium cursor-pointer"
+                  style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent)', border: '1px solid var(--accent-border)' }}
+                  title={bi('仅在你点击时发送术语与当前上下文给已配置模型，不会覆盖权威词条', 'Sent only on click to your configured model; does not overwrite authoritative data')}
+                >
+                  {bi('生成解释', 'Generate explanation')}
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center justify-between pt-0.5">
-          <span className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+        <div className="flex items-center justify-between pt-0.5 gap-1">
+          <span className="text-[10.5px] truncate" style={{ color: 'var(--text-muted)' }}>
             {term.domain}
           </span>
-          <button
-            onClick={() => {
-              const next = !draftSnapshotRef.current.expanded
-              setExpanded(next)
-              persistDraft({ expanded: next })
-            }}
-            className="text-[11px] font-medium flex items-center gap-0.5 cursor-pointer hover:opacity-80"
-            style={{ color: 'var(--accent)' }}
-          >
-            <span>{expanded ? bi('收起', 'Collapse') : bi('展开详情', 'Details')}</span>
-            {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const text = term.hasTranslation === false ? term.termEn : `${term.termEn} (${term.termZh})`
+                void navigator.clipboard?.writeText(text).then(() => {
+                  setCopiedLabel(true)
+                  window.setTimeout(() => setCopiedLabel(false), 1200)
+                })
+              }}
+              className="text-[10.5px] cursor-pointer hover:opacity-80"
+              style={{ color: copiedLabel ? 'var(--status-ok)' : 'var(--text-muted)' }}
+              title={bi('复制中英文', 'Copy EN/ZH')}
+            >
+              {copiedLabel ? bi('已复制', 'Copied') : bi('复制', 'Copy')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !(favLocal ?? Boolean(term.favorited))
+                setFavLocal(next)
+                void api.patchTermLearning(term.id, { favorited: next }).catch(() => setFavLocal(null))
+              }}
+              className="text-[10.5px] cursor-pointer hover:opacity-80"
+              style={{ color: (favLocal ?? term.favorited) ? 'var(--accent)' : 'var(--text-muted)' }}
+              title={bi('收藏术语', 'Favorite term')}
+            >
+              {(favLocal ?? term.favorited) ? bi('已收藏', 'Saved') : bi('收藏', 'Star')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !(masteredLocal ?? Boolean(term.mastered))
+                setMasteredLocal(next)
+                void api.patchTermLearning(term.id, { mastered: next }).catch(() => setMasteredLocal(null))
+              }}
+              className="text-[10.5px] cursor-pointer hover:opacity-80"
+              style={{ color: (masteredLocal ?? term.mastered) ? 'var(--status-ok)' : 'var(--text-muted)' }}
+              title={bi('标记已掌握', 'Mark mastered')}
+            >
+              {(masteredLocal ?? term.mastered) ? bi('已掌握', 'Mastered') : bi('掌握', 'Know')}
+            </button>
+            <button
+              onClick={() => {
+                const next = !draftSnapshotRef.current.expanded
+                setExpanded(next)
+                persistDraft({ expanded: next })
+              }}
+              className="text-[11px] font-medium flex items-center gap-0.5 cursor-pointer hover:opacity-80"
+              style={{ color: 'var(--accent)' }}
+            >
+              <span>{expanded ? bi('收起', 'Collapse') : bi('展开详情', 'Details')}</span>
+              {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+          </div>
         </div>
       </div>
 

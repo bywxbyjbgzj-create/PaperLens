@@ -7,7 +7,7 @@
     "chemistry"
   ],
   "domain": "chemistry",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "languages": [
     "en",
     "zh-CN"
@@ -107,8 +107,116 @@
           "license": "CC-BY-4.0"
         }
       ]
+    },
+    {
+      "id": "pl-chemistry-extra-concentration",
+      "termEn": "Concentration",
+      "termZh": "浓度",
+      "briefDef": "表示一定量溶液或混合物中某组分含量的统称，可用多种比值方式表述。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Concentration",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-chemistry-extra-molefraction",
+      "termEn": "Mole Fraction",
+      "termZh": "摩尔分数",
+      "briefDef": "混合物中某组分的物质的量与全部组分总物质的量之比。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MoleFraction",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-chemistry-extra-massfraction",
+      "termEn": "Mass Fraction",
+      "termZh": "质量分数",
+      "briefDef": "混合物中某组分的质量与混合物总质量之比。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MassFraction",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-chemistry-extra-molarheatcapacity",
+      "termEn": "Molar Heat Capacity",
+      "termZh": "摩尔热容",
+      "briefDef": "单位物质的量的物质在给定条件下升高单位温度所需吸收的热量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MolarHeatCapacity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-chemistry-extra-vaporpressure",
+      "termEn": "Vapour Pressure",
+      "termZh": "蒸气压",
+      "briefDef": "给定温度下与液相或固相处于平衡的蒸气所产生的压强。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/VaporPressure",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-chemistry-extra-equilibriumconstant",
+      "termEn": "Equilibrium Constant",
+      "termZh": "平衡常数",
+      "briefDef": "在特定温度下描述可逆化学反应达到平衡时各组分活度或分压关系的特征量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/EquilibriumConstant",
+          "license": "CC-BY-4.0"
+        }
+      ]
     }
   ],
   "author": "PaperLens · QUDT",
-  "description": "中英对照 · AI 简释待审核。QUDT 双语标签，部分译名经校订。"
+  "description": "中英对照 · AI 简释待审核。QUDT 英文标签，中文含 AI 补译和校订。"
 }

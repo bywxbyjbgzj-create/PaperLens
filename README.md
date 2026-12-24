@@ -3,7 +3,7 @@
 **Local-First Academic Paper Reader, Grounded Terminology Workbench & Safe Zotero Companion.**  
 **本地优先（Local-First）科研论文精读、严谨术语悬停知识库与 Zotero 无损混合联动工作台。**
 
-![Version](https://img.shields.io/badge/version-v1.9.0-c46a4a) ![License](https://img.shields.io/badge/license-AGPL--3.0--only-4f7a65) ![Platform](https://img.shields.io/badge/platform-Windows%20(NSIS)-5b6e82)
+![Version](https://img.shields.io/badge/version-v1.9.9-c46a4a) ![License](https://img.shields.io/badge/license-AGPL--3.0--only-4f7a65) ![Platform](https://img.shields.io/badge/platform-Windows%20(NSIS)-5b6e82)
 
 [下载 Windows x64 安装包及对应源码](https://github.com/bywxbyjbgzj-create/PaperLens/releases/latest) · [使用说明](docs/使用说明书.md) · [更新日志](docs/CHANGELOG.md)
 
@@ -16,6 +16,9 @@
 ---
 
 ## Key Highlights / 核心亮点
+
+- **Large-Scale Bilingual Basic Term Packs & Indexed Search (v1.9.8) / 大规模双语基础词条与本地索引检索**
+  - Supports `entryLevel: basic` bilingual term entries with explicit provenance, dual-view signed catalog extension (`market198`), lightweight recommendation index sync without downloading full packs, SQLite `term_search_keys` + FTS5 cursor-paginated search (`/api/terms/search`), summary-mode bootstrap, pure-Python Aho-Corasick matching with legacy regex fallback, per-paper glossary & learning states, and related terms in the mind map drawer.
 
 - **Grounded Single-Paper Mind Map (v1.7.0) / 单篇论文可溯源思维导图**
   - Dedicated 7th LLM task route (`mindmap`) plus 3 instant **zero-AI skeletons** (`Logic`, `TOC`, `Notes`), section-aware long-paper chunking preserving Conclusions, SSE streaming + single-node **Expand**, PyMuPDF quote verification & vertical `ny` locator, and editorial Light/Dark canvas + outline views.
@@ -81,8 +84,8 @@ Set-Location ..
 .\start.ps1
 ```
 
-### Fast Local Frontend Override (API v1.9.0)
-When modifying only `frontend/` against a matching `1.9.0` backend:
+### Fast Local Frontend Override (API v1.9.9)
+When modifying only `frontend/` against a matching `1.9.9` backend:
 ```powershell
 .\update_frontend.ps1
 ```
@@ -91,7 +94,7 @@ When modifying only `frontend/` against a matching `1.9.0` backend:
 ```powershell
 .\build_desktop.ps1
 ```
-The Windows x64 installer is written to `release\PaperLens-Setup-1.9.0.exe`. Close the previous version before upgrading. See [SOURCE.md](SOURCE.md) for prerequisites, pinned dependencies, source archives and release checks.
+The Windows x64 installer is written to `release\PaperLens-Setup-1.9.9.exe`. Close the previous version before upgrading. See [SOURCE.md](SOURCE.md) for prerequisites, pinned dependencies, source archives and release checks.
 
 More details in [使用说明书.md](./docs/使用说明书.md), [CHANGELOG.md](./docs/CHANGELOG.md), and [SECURITY.md](./SECURITY.md).
 

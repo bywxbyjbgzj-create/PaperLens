@@ -1,3 +1,4 @@
+import { BatchInstall } from './marketplace/BatchInstall'
 import { trialItems, previewRequestFor } from './marketplace/trial'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -116,6 +117,8 @@ export function TermPackMarketModal({
   const [loadingPreview, setLoadingPreview] = useState(false)
   const [csvState, setCsvState] = useState<{ inspected: CsvInspectResponse; csvText: string } | null>(null)
   const [csvBusy, setCsvBusy] = useState(false)
+  const [syncJobId, setSyncJobId] = useState<string | null>(null)
+  const [syncJobText, setSyncJobText] = useState('')
   const [historyPackId, setHistoryPackId] = useState<string | null>(null)
   const [snapshotsByPack, setSnapshotsByPack] = useState<Record<string, TermPackSnapshot[]>>({})
   const [loadingHistoryId, setLoadingHistoryId] = useState<string | null>(null)
@@ -177,8 +180,11 @@ export function TermPackMarketModal({
 
   const triggerDownloadExport = async (packId: string, filenameBase: string) => {
     try {
-      const resp = await fetch(api.exportTermPackUrl(packId))
-      if (!resp.ok) throw new Error('导出术语包失败')
+      const resp = await fetch(api.exportTermPackUrl(packId), { credentials: 'same-origin' })
+      if (!resp.ok) {
+        if (resp.status === 401) throw new Error('未授权 (401)，请重启应用以刷新访问令牌')
+        throw new Error(`导出术语包失败 (${resp.status})`)
+      }
       const blob = await resp.blob()
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -199,7 +205,7 @@ export function TermPackMarketModal({
     setLoadingPreview(true)
     setError('')
     try {
-      const result = await api.previewTermPack(source)
+      const result = await api.previewTermPack({ ...source, summaryOnly: source.registryId === 'official' })
       if (id === previewRequest.current) {
         setPreview(result)
         if (result.pack.integrity?.cached && source.registryId === 'official') {
@@ -250,12 +256,64 @@ export function TermPackMarketModal({
     }
   }
 
+  const startIndexSync = useCallback(async () => {
+    if (syncJobId) return
+    setError('')
+    try {
+      const job = await api.createTermJob('sync_indexes', {})
+      setSyncJobId(job.id)
+      setSyncJobText(bi('正在同步推荐索引…', 'Syncing recommendation indexes…'))
+      const poll = async () => {
+        try {
+          const st = await api.getTermJob(job.id)
+          if (st.total > 0) {
+            setSyncJobText(bi(`同步索引 ${st.completed} / ${st.total}`, `Syncing indexes ${st.completed} / ${st.total}`))
+          }
+          if (st.status === 'completed' || st.status === 'cancelled' || st.status === 'failed' || st.status === 'interrupted') {
+            setSyncJobId(null)
+            setSyncJobText('')
+            if (st.status === 'completed') {
+              const failures = Array.isArray(st.result?.failed) ? st.result.failed : []
+              const failed = Math.max(st.failed, failures.length)
+              await loadCatalog(false)
+              if (failed > 0 || st.completed !== st.total) {
+                const reason = typeof failures[0]?.error === 'string' ? failures[0].error : ''
+                setError(bi(
+                  `已同步 ${st.completed}/${st.total} 个索引，失败 ${failed} 个。请重试。${reason}`,
+                  `Synced ${st.completed}/${st.total} indexes. ${failed} failed. Please retry. ${reason}`,
+                ))
+              } else if (st.total === 0) {
+                onToast(bi('当前目录没有可同步的索引', 'No indexes in this catalog'))
+              } else {
+                onToast(bi('推荐索引已同步，可离线分析论文覆盖率', 'Indexes synced for offline coverage'))
+              }
+            } else if (st.status === 'cancelled') {
+              onToast(bi('已取消索引同步', 'Index sync cancelled'))
+            } else {
+              setError(st.error || bi('索引同步失败', 'Index sync failed'))
+            }
+            return
+          }
+          window.setTimeout(() => void poll(), 400)
+        } catch {
+          setError(bi('无法读取同步状态，请重试', 'Could not read sync status. Please retry.'))
+          setSyncJobId(null)
+          setSyncJobText('')
+        }
+      }
+      window.setTimeout(() => void poll(), 250)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : bi('启动索引同步失败', 'Failed to start index sync'))
+    }
+  }, [syncJobId, bi, onToast, loadCatalog])
+
   const handleSubmitCsvMapping = async (payload: {
     csvText: string
     mapping: Record<string, string>
     packMeta: Record<string, unknown>
     delimiter: string
     aliasDelimiter: string
+    importMode: 'standard' | 'bilingual_basic'
   }) => {
     setCsvBusy(true)
     setError('')
@@ -569,6 +627,17 @@ export function TermPackMarketModal({
           <button className="mk-btn" disabled={loading} onClick={() => void loadCatalog(true)}>
             <RefreshCw className={loading ? 'animate-spin' : ''} size={14} />{bi('刷新目录', 'Refresh')}
           </button>
+          {catalog?.indexes && catalog.indexes.length > 0 && (
+            <button className="mk-btn" disabled={Boolean(syncJobId)} onClick={() => void startIndexSync()}>
+              {syncJobId ? <Loader2 className="animate-spin" size={14} /> : <Download size={14} />}
+              {syncJobId ? (syncJobText || bi('同步中…', 'Syncing…')) : bi('同步推荐索引', 'Sync indexes')}
+            </button>
+          )}
+          {syncJobId && (
+            <button className="mk-btn" onClick={() => void api.cancelTermJob(syncJobId)}>
+              {bi('取消', 'Cancel')}
+            </button>
+          )}
           <button className="mk-btn mk-primary" onClick={() => fileInputRef.current?.click()}>
             <Upload size={14} />{bi('导入 JSON / CSV', 'Import JSON / CSV')}
           </button>
@@ -604,7 +673,11 @@ export function TermPackMarketModal({
             </button>
           </aside>
           <section className="flex min-h-0 min-w-0 flex-col">
-            {(error || catalog?.officialError) && <div className="mk-warning mx-4" role="alert">{error || catalog?.officialError}</div>}
+            {(error || catalog?.officialError || (catalog?.warnings?.length ?? 0) > 0) && (
+              <div className="mk-warning mx-4" role="alert">
+                {error || catalog?.officialError || catalog?.warnings?.join(' / ')}
+              </div>
+            )}
             {loadingPreview ? <div className="mk-empty">{bi('正在读取预览…', 'Loading preview…')}</div> :
             csvState ? <CsvImportMapper inspected={csvState.inspected} csvText={csvState.csvText} busy={csvBusy}
               onBack={() => { setCsvState(null); setError('') }}
@@ -616,7 +689,9 @@ export function TermPackMarketModal({
             <div className="market-body">
               {tab === 'coverage' && <Coverage papers={papers} id={analysisId} select={setAnalysisId}
                 items={allCatalogPacks} loading={loading} installed={() => navigate('installed')}
-                preview={item => void openPreview(previewRequestFor(item))} />}
+                preview={item => void openPreview(previewRequestFor(item))}
+                onSyncIndexes={catalog?.indexes?.length ? () => void startIndexSync() : undefined}
+                syncingIndexes={Boolean(syncJobId)} />}
               {tab === 'discover' && catalog?.officialConfigured && (
                 <div className="mk-muted mb-3" role="status">
                   {loading ? bi('正在读取术语包目录…', 'Loading catalog…') :
@@ -629,9 +704,22 @@ export function TermPackMarketModal({
                       : bi('点击上方「刷新目录」获取在线术语包。已安装的词条可离线使用。', 'Click Refresh to fetch online packs. Installed terms work offline.')}
                 </div>
               )}
+              {tab === 'discover' && !!catalog?.groups?.length && (
+                <BatchInstall key={catalog.generation} catalog={catalog} applied={async message => {
+                  onApplied(await api.bootstrap(), message)
+                  await loadCatalog(false)
+                }} />
+              )}
               {tab === 'discover' && <Catalog filter={catalogFilter} onFilter={setCatalogFilter} items={allCatalogPacks} category={categoryFilter} groups={groups}
                 loading={loading} query={searchQuery} onSearch={setSearchQuery}
-                onSelect={item => void openPreview(previewRequestFor(item))} />}
+                indexSynced={catalog?.indexStatus?.status === 'synced' || catalog?.indexStatus?.status === 'partial'}
+                onSelect={item => {
+                  if (item.requiresUpgrade) {
+                    onToast(bi('该词包需要更新版客户端，请升级后再预览安装', 'This pack requires a newer PaperLens version'))
+                    return
+                  }
+                  void openPreview(previewRequestFor(item))
+                }} />}
               {tab === 'sources' && <>
                 <h2 className="text-lg font-semibold">{bi('订阅源与链接', 'Sources & links')}</h2>
                 <p className="mk-muted my-3">{catalog?.officialConfigured ? bi('官方远程目录已配置', 'Official catalog configured') :
@@ -886,9 +974,7 @@ export function TermPackMarketModal({
                                 type="button"
                                 className="mk-btn mk-primary"
                                 onClick={() => void openPreview(
-                                  catalogUpdate.sourceType === 'builtin'
-                                    ? { builtinPackId: catalogUpdate.id }
-                                    : { remoteUrl: catalogUpdate.downloadUrl, registryId: catalogUpdate.registryId },
+                                  previewRequestFor(catalogUpdate),
                                 )}
                               >
                                 {bi(`更新 v${catalogUpdate.version}`, `Update v${catalogUpdate.version}`)}

@@ -72,9 +72,47 @@ class TermMarket(unittest.TestCase):
         r = analyze(paper, terms, packs, set(), {})
         self.assertEqual((r["covered"], r["total"]), (1, 2))
         self.assertEqual(r["recommendations"][0]["examples"], ["Speed of Sound"])
-        self.assertEqual(analyze({"title":"LLMs"},terms,packs,set(),{})["total"], 0)
+        self.assertEqual(analyze({"title":"LLMs"},terms,packs,set(),{})["total"], 1)
+        forms = analyze({"title":"Large Language Models and LLMs", "fullTextClean":"large-language-model and neural scaling laws"}, terms,packs,set(),{})
+        self.assertEqual(forms["details"][0]["hits"], 3)
+        self.assertEqual(forms["total"], 1)
+        self.assertIn("neural scaling laws", forms["candidates"])
         self.assertFalse(active({"id":"pack","enabled":True,"boundCollectionIds":["a"]},set()))
         self.assertFalse(active({"id":"pack","enabled":False,"boundCollectionIds":[]},set()))
+
+    def test_pdf_spacing_and_hyphens(self):
+        from app.services.term_coverage import analyze
+        t = {'termEn':'Support Vector Machine'}
+        r = analyze({'title':'support\u2011vector\u2010machines and Support\u00a0Vector\u202fMachine'}, [t], {}, set(), {})
+        self.assertEqual(r['details'][0]['hits'], 2)
+
+    def test_overlapping_pack_gains(self):
+        from app.services.term_coverage import analyze
+        a = {'termEn':'Viscosity','termZh':'黏度'}
+        b = {'termEn':'Density'}
+        r = analyze({'title':'Viscosity and Density'}, [], {'a':[a,b], 'b':[a]}, set(), {})
+        self.assertEqual([(i['gain'],i['additional']) for i in r['recommendations']], [(2,2),(1,0)])
+        self.assertIn('黏度', [i['translation'] for i in r['details']])
+
+    def test_new_subjects_preview_install_and_coverage(self):
+        from app.services.term_coverage import report
+        folder = Path(__file__).resolve().parents[2] / 'frontend/src/components/marketplace/trial'
+        with db.get_conn() as conn:
+            pid = conn.execute("SELECT id FROM papers LIMIT 1").fetchone()[0]
+            conn.execute("UPDATE papers SET title=?, abstract_text='',full_text_clean='' WHERE id=?",
+                         ("Bulk Modulus, BMI and Information Entropy", pid))
+        official = {'configured': True, 'packs': []}
+        ids = {'pl-materials-extra','pl-biology-extra','pl-math-extra'}
+        self.assertTrue(ids <= {r['id'] for r in report(pid, official)['recommendations']})
+        for pack_id in ids:
+            pack = json.loads((folder / (pack_id + '.json')).read_bytes())
+            self.assertTrue(pack['licensing']['attribution'])
+            self.assertEqual(pack['licensing']['license'], 'CC-BY-4.0')
+            for t in pack['terms']:
+                self.assertTrue(t['termZh'] and t['termEn'] and t['sources'][0]['url'])
+                self.assertEqual(t['verification']['status'], 'ai_draft')
+            self.install(self.preview(packData=pack))
+        self.assertEqual(report(pid, official)['covered'], 3)
 
     def test_paper_recommendation_after_install(self):
         with db.get_conn() as conn:

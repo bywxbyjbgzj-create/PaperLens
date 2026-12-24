@@ -1,3 +1,7 @@
+param(
+    [switch]$SkipTests
+)
+
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -23,7 +27,43 @@ if (Test-Path $PyVenvCfg) {
     }
 }
 
-Write-Host "`n[1/4] Building Frontend (tsc + vite build)..." -ForegroundColor Cyan
+Write-Host "`n[0/5] Checking version consistency..." -ForegroundColor Cyan
+& $PythonExe -X utf8 (Join-Path $Root "tools/check_versions.py")
+if ($LASTEXITCODE -ne 0) { throw "Version consistency check failed with exit code $LASTEXITCODE" }
+
+if ($SkipTests) {
+    Write-Host "`n[1/5] Skipping automated tests (-SkipTests)." -ForegroundColor Yellow
+} else {
+    Write-Host "`n[1/5] Running automated checks..." -ForegroundColor Cyan
+    Write-Host "  - Checking desktop/main.js syntax..." -ForegroundColor DarkCyan
+    node --check (Join-Path $DesktopDir "main.js")
+    if ($LASTEXITCODE -ne 0) { throw "node --check desktop/main.js failed with exit code $LASTEXITCODE" }
+
+    Write-Host "  - Running backend tests (isolated process per file)..." -ForegroundColor DarkCyan
+    $testFiles = Get-ChildItem -Path (Join-Path $BackendDir "tests") -Filter "test_*.py" -File | Sort-Object Name
+    if (-not $testFiles) { throw "No backend test files found matching backend/tests/test_*.py" }
+    Push-Location $BackendDir
+    try {
+        foreach ($testFile in $testFiles) {
+            Write-Host "    > $($testFile.Name)" -ForegroundColor DarkGray
+            & $PythonExe -X utf8 $testFile.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Backend test failed: $($testFile.Name) (exit code $LASTEXITCODE)" }
+        }
+    } finally {
+        Pop-Location
+    }
+
+    Write-Host "  - Running frontend unit tests..." -ForegroundColor DarkCyan
+    Push-Location $FrontendDir
+    try {
+        npm.cmd test
+        if ($LASTEXITCODE -ne 0) { throw "Frontend tests failed with exit code $LASTEXITCODE" }
+    } finally {
+        Pop-Location
+    }
+}
+
+Write-Host "`n[2/5] Building Frontend (tsc + vite build)..." -ForegroundColor Cyan
 Push-Location $FrontendDir
 try {
     npm run build
@@ -32,7 +72,7 @@ try {
     Pop-Location
 }
 
-Write-Host "`n[2/4] Freezing Backend with PyInstaller..." -ForegroundColor Cyan
+Write-Host "`n[3/5] Freezing Backend with PyInstaller..." -ForegroundColor Cyan
 if (-not (Test-Path $PyInstallerExe)) {
     throw "PyInstaller not found at $PyInstallerExe. Install via: uv pip install --python `"$PythonExe`" pyinstaller"
 }
@@ -80,7 +120,7 @@ try {
     Pop-Location
 }
 
-Write-Host "`n[3/4] Ensuring Electron dependencies..." -ForegroundColor Cyan
+Write-Host "`n[4/5] Ensuring Electron dependencies..." -ForegroundColor Cyan
 Push-Location $DesktopDir
 try {
     if (-not (Test-Path (Join-Path $DesktopDir "node_modules\electron"))) {
@@ -88,7 +128,7 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Desktop npm install failed" }
     }
 
-    Write-Host "`n[4/4] Packaging NSIS Installer (PaperLens Setup)..." -ForegroundColor Cyan
+    Write-Host "`n[5/5] Packaging NSIS Installer (PaperLens Setup)..." -ForegroundColor Cyan
     & $PythonExe -X utf8 (Join-Path $Root "tools/release_sources.py")
     if ($LASTEXITCODE -ne 0) { throw "License collection or source packaging failed" }
     $env:CSC_IDENTITY_AUTO_DISCOVERY = "false"

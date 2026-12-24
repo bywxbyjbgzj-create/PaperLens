@@ -19,14 +19,17 @@ if BACKEND_DIR not in sys.path:
 import atexit
 import shutil
 
-_TEST_DATA_DIR = os.environ.get(
-    "PAPERLENS_TEST_DATA_DIR",
-    os.path.join(BACKEND_DIR, "tests", ".tmp_learning_notes"),
-)
+_CUSTOM_DATA_DIR = os.environ.get("PAPERLENS_TEST_DATA_DIR")
+if _CUSTOM_DATA_DIR:
+    _TEST_DATA_DIR = _CUSTOM_DATA_DIR
+else:
+    _TEMP_DATA_OBJ = tempfile.TemporaryDirectory(prefix="paperlens_learning_notes_")
+    _TEST_DATA_DIR = _TEMP_DATA_OBJ.name
+    atexit.register(lambda: shutil.rmtree(_TEST_DATA_DIR, ignore_errors=True))
 os.environ["PAPERLENS_DATA_DIR"] = _TEST_DATA_DIR
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
-# 每次运行从干净的隔离库开始（仅清理 tests/.tmp_learning_notes 下的库文件）。
+# 每次运行从干净的隔离库开始（仅清理隔离目录内的库文件）。
 if os.path.abspath(_TEST_DATA_DIR) != os.path.abspath(os.path.join(BACKEND_DIR, "data")):
     for _name in ("paperlens.db", "paperlens.db-wal", "paperlens.db-shm"):
         _p = os.path.join(_TEST_DATA_DIR, _name)

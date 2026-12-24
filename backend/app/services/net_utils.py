@@ -1,18 +1,21 @@
 from __future__ import annotations
 
 import ipaddress
+import re
 import os
 import socket
 import urllib.request
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import httpx
 
 from .. import db
+from ..extensions.manifest import APP_VERSION
 
-DEFAULT_UA = "PaperLens/1.2.0 (local academic paper reader)"
+DEFAULT_UA = f"PaperLens/{APP_VERSION} (local academic paper reader)"
 MAX_REMOTE_BYTES = 5 * 1024 * 1024
+_REDIRECT_STATUS_CODES = (301, 302, 303, 307, 308)
 
 
 def normalize_proxy_url(raw: str | None) -> str | None:
@@ -88,17 +91,61 @@ def validate_http_url(url: str) -> str:
     return raw
 
 
-def is_local_or_private_host(url: str) -> bool:
-    host = (urlparse(url).hostname or "").strip().lower()
+def _is_disallowed_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        if _is_disallowed_ip(ip.ipv4_mapped):
+            return True
+    return (
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_reserved
+        or ip.is_multicast
+        or ip.is_unspecified
+    )
+
+
+def is_local_or_private_host(url: str, *, official: bool = False) -> bool:
+    # Only the fixed HTTPS distribution paths can use a proxy's synthetic DNS range.
+    synthetic = official and bool(re.fullmatch(
+        r"https://raw\.githubusercontent\.com/bywxbyjbgzj-create/PaperLens-TermPacks-Public/main/"
+        r"(?:catalog\.json|packs/[A-Za-z0-9._-]+-[a-f0-9]{64}\.json)", url
+    ))
+    host = (urlparse(url).hostname or "").strip().lower().split("%", 1)[0]
     if not host:
         return True
-    if host in ("localhost", "127.0.0.1", "::1"):
+    if host == "localhost" or host.endswith(".localhost"):
         return True
     try:
-        ip = ipaddress.ip_address(socket.gethostbyname(host))
-        return ip.is_private or ip.is_loopback or ip.is_link_local
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        ip = None
+    if ip is not None:
+        return _is_disallowed_ip(ip)
+    try:
+        infos = socket.getaddrinfo(host, None)
     except Exception:
-        return False
+        return True
+    if not infos:
+        return True
+    for info in infos:
+        addr = str(info[4][0]).strip().split("%", 1)[0]
+        try:
+            resolved = ipaddress.ip_address(addr)
+        except ValueError:
+            return True
+        if synthetic and resolved in ipaddress.ip_network("198.18.0.0/15"):
+            continue
+        if _is_disallowed_ip(resolved):
+            return True
+    return False
+
+
+def validate_public_remote_url(url: str, *, official: bool = False) -> str:
+    raw = validate_http_url(url)
+    if is_local_or_private_host(raw, official=official):
+        raise ValueError("不允许访问本地或内网地址")
+    return raw
 
 
 def is_transport_error(exc: Exception) -> bool:
@@ -115,21 +162,65 @@ def is_transport_error(exc: Exception) -> bool:
 
 
 async def fetch_bytes_limited(
-    client: httpx.AsyncClient, url: str, *, max_bytes: int = MAX_REMOTE_BYTES,
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    max_bytes: int = MAX_REMOTE_BYTES,
+    block_private: bool = False,
+    official: bool = False,
+    max_redirects: int = 5,
 ) -> bytes:
-    async with client.stream("GET", validate_http_url(url)) as resp:
-        if resp.status_code != 200:
-            raise RuntimeError(f"远程响应 HTTP {resp.status_code}")
-        data = bytearray()
-        async for chunk in resp.aiter_bytes(65536):
-            if len(data) + len(chunk) > max_bytes:
-                raise ValueError(f"远程文件超过 {max_bytes // 1024} KB 限制")
-            data.extend(chunk)
-        return bytes(data)
+    if not block_private:
+        async with client.stream("GET", validate_http_url(url)) as resp:
+            if resp.status_code != 200:
+                raise RuntimeError(f"远程响应 HTTP {resp.status_code}")
+            data = bytearray()
+            async for chunk in resp.aiter_bytes(65536):
+                if len(data) + len(chunk) > max_bytes:
+                    raise ValueError(f"远程文件超过 {max_bytes // 1024} KB 限制")
+                data.extend(chunk)
+            return bytes(data)
+
+    current_url = validate_public_remote_url(url, official=official)
+    redirects = 0
+    while True:
+        async with client.stream("GET", current_url, follow_redirects=False) as resp:
+            if resp.status_code in _REDIRECT_STATUS_CODES:
+                location = resp.headers.get("location")
+                if not location:
+                    raise RuntimeError(f"远程响应 HTTP {resp.status_code} 缺少重定向地址")
+                redirects += 1
+                if redirects > max_redirects:
+                    raise ValueError("远程重定向次数过多")
+                current_url = validate_public_remote_url(urljoin(current_url, location))
+                continue
+            if resp.status_code != 200:
+                raise RuntimeError(f"远程响应 HTTP {resp.status_code}")
+            data = bytearray()
+            async for chunk in resp.aiter_bytes(65536):
+                if len(data) + len(chunk) > max_bytes:
+                    raise ValueError(f"远程文件超过 {max_bytes // 1024} KB 限制")
+                data.extend(chunk)
+            return bytes(data)
 
 
 async def fetch_json_limited(
-    client: httpx.AsyncClient, url: str, *, max_bytes: int = MAX_REMOTE_BYTES,
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    max_bytes: int = MAX_REMOTE_BYTES,
+    block_private: bool = False,
+    official: bool = False,
+    max_redirects: int = 5,
 ) -> Any:
     import json
-    return json.loads(await fetch_bytes_limited(client, url, max_bytes=max_bytes))
+    return json.loads(
+        await fetch_bytes_limited(
+            client,
+            url,
+            max_bytes=max_bytes,
+            block_private=block_private,
+            official=official,
+            max_redirects=max_redirects,
+        )
+    )

@@ -112,8 +112,27 @@ export interface TermMatchingRule {
   excludeSections?: string[]
 }
 
+export type HighlightDensityMode = 'off' | 'first_only' | 'domain' | 'favorited' | 'all'
+
+export interface FieldProvenance {
+  method: 'source' | 'crosswalk' | 'ai' | 'human' | 'none' | 'unknown'
+  review: 'unreviewed' | 'reviewed' | 'disputed'
+  sourceRef?: number
+  model?: string
+  reviewedAt?: string
+  reviewer?: string
+}
+
+export interface TermProvenance {
+  translation?: FieldProvenance
+  definition?: FieldProvenance
+  regionLabels?: Array<{ locale: string; text: string; sourceRef?: number }>
+}
+
 export interface TermEntry {
   id: string
+  conceptId?: string
+  entryLevel?: 'basic' | 'enhanced' | 'curated'
   termEn: string
   aliases: string[]
   termZh: string
@@ -124,9 +143,16 @@ export interface TermEntry {
   packId?: string | null
   packIds?: string[]
   hasPersonalOverride?: boolean
+  hasTranslation?: boolean
+  hasDefinition?: boolean
+  provenance?: TermProvenance
+  favorited?: boolean
+  mastered?: boolean
   matching?: TermMatchingRule
   formula?: string
   relatedTerms?: string[]
+  sources?: Array<{ title?: string; name?: string; url?: string; doi?: string; license?: string }>
+  sourceRights?: Record<string, string>
   sourceName?: string
   sourceUrl?: string
   verified?: boolean
@@ -156,8 +182,87 @@ export interface TermPack {
   updatedAt: string
 }
 
+export interface CatalogPackQuality {
+  entryLevel?: string
+  termCount?: number
+  bilingualRate?: number
+  briefDefRate?: number
+  aiRate?: number
+  humanReviewedRate?: number
+}
+
+export interface MarketGroup {
+  id: string
+  category: string
+  name: string
+  nameEn?: string
+  packIds: string[]
+  indexIds: string[]
+  termCount: number
+  totalSizeBytes: number
+  license?: string
+}
+
+export interface MarketIndexDescriptor {
+  id: string
+  groupId: string
+  category: string
+  entryCount: number
+  sizeBytes: number
+  sha256: string
+}
+
+export interface MarketIndexStatus {
+  status: 'synced' | 'partial' | 'stale' | 'unsynced'
+  totalIndexes: number
+  syncedIndexes: number
+  staleIndexes: number
+  totalBytes: number
+}
+
+export interface TermJob {
+  id: string
+  action: 'sync_indexes' | 'prepare_group' | 'install_group' | 'rebuild_index'
+  status: 'queued' | 'running' | 'verifying' | 'committing' | 'completed' | 'cancelling' | 'cancelled' | 'failed' | 'interrupted'
+  phase: string
+  total: number
+  completed: number
+  failed: number
+  checkpoint?: Record<string, unknown>
+  result?: Record<string, unknown>
+  error?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface TermSearchResponse {
+  items: TermEntry[]
+  nextCursor: string | null
+  revision: number
+  cursorStale?: boolean
+  total?: number
+}
+
+export interface PaperGlossaryItem {
+  termId: string
+  term: TermEntry
+  frequency: number
+  firstPage: number
+  pages: number[]
+  hasCoords: boolean
+}
+
+export interface PaperGlossaryResponse {
+  items: PaperGlossaryItem[]
+  nextCursor: string | null
+  total: number
+  revision: number
+  termsIndexed: boolean
+}
+
 export interface CatalogPackItem {
   id: string
+  groupId?: string
   name: string
   category: string
   domain: string
@@ -167,6 +272,9 @@ export interface CatalogPackItem {
   legacyLicense?: string
   description: string
   termCount: number
+  sizeBytes?: number
+  requiresUpgrade?: boolean
+  quality?: CatalogPackQuality
   sourceType: 'builtin' | 'remote_url' | 'official' | 'trial'
   categories?: string[]
   nameEn?: string
@@ -291,6 +399,9 @@ export interface CsvInspectResponse {
 
 export interface PackPreview {
   previewId: string | null
+  summaryOnly?: boolean
+  conflictCount?: number
+  aliasConflictCount?: number
   conflicts: number[]
   conflictDetails?: PackConflictDetail[]
   aliasConflicts?: PackAliasConflict[]
@@ -300,15 +411,23 @@ export interface PackPreview {
     name: string
     version: string
     schemaVersion: number
+    termCount?: number
     nameEn?: string
     sourceType: string
     invalidRows?: number[]
     license: string
     legacyLicense?: string
     domain: string
+    quality?: CatalogPackQuality
     integrity?: { signed: boolean; sha256: string; fromCache?: boolean; cached?: boolean }
     languages?: string[]
     terms: Array<NonNullable<CatalogPackItem['previewTerms']>[number] & {
+      id?: string
+      conceptId?: string
+      entryLevel?: 'basic' | 'enhanced' | 'curated'
+      hasTranslation?: boolean
+      hasDefinition?: boolean
+      provenance?: TermProvenance
       verified?: boolean
       isAiGenerated?: boolean
       formula?: string
@@ -326,6 +445,11 @@ export interface TermPackCatalogResponse {
   officialConfigured: boolean
   officialFetchedAt?: string | null
   officialError?: string
+  groups?: MarketGroup[]
+  indexes?: MarketIndexDescriptor[]
+  indexStatus?: MarketIndexStatus
+  generation?: string
+  warnings?: string[]
   builtIn: CatalogPackItem[]
   installed: TermPack[]
   registries: TermRegistry[]
@@ -365,6 +489,7 @@ export interface PageTermOccurrence {
   id: number
   pageNum: number
   termId: string
+  senseIds?: string[]
   senseTermIds?: string[]
   surfaceText: string
   contextNote?: string | null

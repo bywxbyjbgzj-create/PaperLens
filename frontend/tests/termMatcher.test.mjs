@@ -81,3 +81,41 @@ test('parseCsvRows handles BOM, quoted commas, escaped quotes and CRLF', () => {
     ['Matrix, sparse', '稀疏矩阵', 'He said "hello".'],
   ])
 })
+
+test('plural and hyphenated forms preserve the canonical entry', () => {
+  const term = { id: 'lm', termEn: 'Large Language Model', aliases: ['LLM'] }
+  const matcher = buildTermMatcher([term])
+  const hits = segmentTextWithTerms('Large Language Models, large-language-models, LLMs, xLLMs.', matcher)
+  assert.deepEqual(hits.filter(s => s.term).map(s => s.text), ['Large Language Models', 'large-language-models', 'LLMs'])
+})
+
+test('PDF spaces and hyphens preserve the original string and boundaries', () => {
+  const matcher = buildTermMatcher([{ id: 'svm', termEn: 'Support Vector Machine', aliases: [] }])
+  const text = 'A Support\u00a0Vector\u202fMachine and support\u2011vector\u2010machines.'
+  const parts = segmentTextWithTerms(text, matcher)
+  assert.equal(parts.map(p => p.text).join(''), text)
+  assert.equal(parts.filter(p => p.term).length, 2)
+})
+
+test('numeric version comparator handles multi-digit minor/patch versions', () => {
+  const compareVersions = (a, b) => {
+    const numRe = /^[vV]?(\d+(?:\.\d+){0,3})$/
+    const ma = numRe.exec(String(a || '').trim())
+    const mb = numRe.exec(String(b || '').trim())
+    if (!ma || !mb) return a === b ? 0 : -1
+    const pa = ma[1].split('.').map(Number)
+    const pb = mb[1].split('.').map(Number)
+    const len = Math.max(pa.length, pb.length)
+    for (let i = 0; i < len; i++) {
+      const da = pa[i] ?? 0
+      const db = pb[i] ?? 0
+      if (da !== db) return da < db ? -1 : 1
+    }
+    return 0
+  }
+  assert.equal(compareVersions('1.9.7', '1.9.8'), -1)
+  assert.equal(compareVersions('1.9.8', '1.9.10'), -1)
+  assert.equal(compareVersions('0.1.0', '0.2.0'), -1)
+  assert.equal(compareVersions('1.9.8', '1.9.8'), 0)
+  assert.equal(compareVersions('1.10.0', '1.9.9'), 1)
+})

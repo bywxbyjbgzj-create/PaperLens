@@ -7,7 +7,7 @@
     "energy"
   ],
   "domain": "energy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "languages": [
     "en",
     "zh-CN"
@@ -179,8 +179,116 @@
           "license": "CC-BY-4.0"
         }
       ]
+    },
+    {
+      "id": "pl-energy-extra-power",
+      "termEn": "Power",
+      "termZh": "功率",
+      "briefDef": "单位时间内完成的功或传递的能量，反映能量转化的快慢。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Power",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-energy-extra-thermalconductivity",
+      "termEn": "Thermal Conductivity",
+      "termZh": "热导率",
+      "briefDef": "衡量材料导热能力的参数，表示单位温度梯度下通过单位面积的热流。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ThermalConductivity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-energy-extra-specificheatcapacity",
+      "termEn": "Specific Heat Capacity",
+      "termZh": "比热容",
+      "briefDef": "单位质量的物质温度升高一度所吸收或释放的热量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/SpecificHeatCapacity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-energy-extra-mechanicalenergy",
+      "termEn": "Mechanical Energy",
+      "termZh": "机械能",
+      "briefDef": "物体或系统由于宏观运动或位置而具有的动能与势能的总和。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MechanicalEnergy",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-energy-extra-thermalefficiency",
+      "termEn": "Thermal Efficiency",
+      "termZh": "热效率",
+      "briefDef": "热机或热力装置中有效利用的能量与输入热量之比。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ThermalEfficiency",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-energy-extra-heatflowrate",
+      "termEn": "Heat Flow Rate",
+      "termZh": "热流量",
+      "briefDef": "单位时间内通过给定传热截面的热量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/HeatFlowRate",
+          "license": "CC-BY-4.0"
+        }
+      ]
     }
   ],
   "author": "PaperLens · QUDT",
-  "description": "中英对照 · AI 简释待审核。QUDT 双语标签，部分译名经校订。"
+  "description": "中英对照 · AI 简释待审核。QUDT 英文标签，中文含 AI 补译和校订。"
 }

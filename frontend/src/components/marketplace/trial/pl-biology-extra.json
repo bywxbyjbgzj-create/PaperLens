@@ -1,0 +1,134 @@
+{
+  "id": "pl-biology-extra",
+  "name": "生理指标与辐射剂量（试用）",
+  "schemaVersion": 2,
+  "type": "term-pack",
+  "categories": [
+    "Biology"
+  ],
+  "domain": "Biology",
+  "version": "0.2.0",
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "licensing": {
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "QUDT v3.5.5 · QUDT.org (Ralph Hodgson, Steve Ray) · https://raw.githubusercontent.com/qudt/qudt-public-repo/v3.5.5/src/main/rdf/vocab/quantitykinds/VOCAB_QUDT-QUANTITY-KINDS-ALL.ttl · CC BY 4.0 · 选编原库英文标签，自编中文简释。非官方版本。 中文译名经补译或校订，简释为 AI 草稿。"
+  },
+  "terms": [
+    {
+      "id": "pl-biology-extra-bloodglucoselevel",
+      "termEn": "Blood Glucose Level",
+      "termZh": "血糖水平",
+      "briefDef": "血液中葡萄糖的含量水平，是反映机体糖代谢状态和血糖调节的重要生理指标。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/BloodGlucoseLevel",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-biology-extra-bodymassindex",
+      "termEn": "Body Mass Index",
+      "termZh": "体质指数",
+      "briefDef": "用体重千克数除以身高米数平方得到的指数，用来描述体重与身高的关系。",
+      "aliases": [
+        "BMI"
+      ],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/BodyMassIndex",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-biology-extra-systolicbloodpressure",
+      "termEn": "Systolic Blood Pressure",
+      "termZh": "收缩压",
+      "briefDef": "心脏收缩射血时动脉血压达到的最高值，是衡量循环功能的重要生理指标。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/SystolicBloodPressure",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-biology-extra-heartrate",
+      "termEn": "Heart Rate",
+      "termZh": "心率",
+      "briefDef": "单位时间内心脏跳动的次数，通常以每分钟心脏搏动次数来表示。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/HeartRate",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-biology-extra-absorbeddose",
+      "termEn": "Absorbed Dose",
+      "termZh": "吸收剂量",
+      "briefDef": "电离辐射授予单位质量受照物质的平均能量，常用单位为戈瑞，用于衡量辐射沉积能量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/AbsorbedDose",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-biology-extra-doseequivalent",
+      "termEn": "Dose Equivalent",
+      "termZh": "剂量当量",
+      "briefDef": "组织内某点的吸收剂量与该点辐射品质因数的乘积，单位为希沃特。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/DoseEquivalent",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    }
+  ],
+  "author": "PaperLens · QUDT",
+  "description": "中英对照 · AI 简释待审核。QUDT 英文标签，中文含 AI 补译和校订。"
+}

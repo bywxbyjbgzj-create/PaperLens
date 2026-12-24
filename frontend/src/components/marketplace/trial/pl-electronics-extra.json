@@ -7,7 +7,7 @@
     "electronics"
   ],
   "domain": "electronics",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "languages": [
     "en",
     "zh-CN"
@@ -125,8 +125,116 @@
           "license": "CC-BY-4.0"
         }
       ]
+    },
+    {
+      "id": "pl-electronics-extra-electricpotentialdifference",
+      "termEn": "Electric Potential Difference",
+      "termZh": "电势差",
+      "briefDef": "电场中两点电势之差，等于单位正电荷在两点间移动时电场力做的功。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ElectricPotentialDifference",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-extra-electromotiveforce",
+      "termEn": "Electromotive Force",
+      "termZh": "电动势",
+      "briefDef": "电源把其他形式能量转换为电能时，对单位电荷所做的功。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ElectromotiveForce",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-extra-electricfieldstrength",
+      "termEn": "Electric Field Strength",
+      "termZh": "电场强度",
+      "briefDef": "描述电场强弱与方向的矢量，等于单位试探电荷所受电场力与其电荷量之比。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ElectricFieldStrength",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-extra-electricfluxdensity",
+      "termEn": "Electric Flux Density",
+      "termZh": "电位移",
+      "briefDef": "描述电介质中电场与极化效应的矢量，等于介电常数与电场强度之积。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ElectricFluxDensity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-extra-magneticfieldstrength",
+      "termEn": "Magnetic Field Strength",
+      "termZh": "磁场强度",
+      "briefDef": "描述磁场强弱与方向的辅助矢量，等于磁感应强度除以介质磁导率。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MagneticFieldStrength",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-electronics-extra-capacitance",
+      "termEn": "Capacitance",
+      "termZh": "电容",
+      "briefDef": "描述导体或电容器储存电荷能力的量，等于所带电荷量与两导体间电势差之比。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Capacitance",
+          "license": "CC-BY-4.0"
+        }
+      ]
     }
   ],
   "author": "PaperLens · QUDT",
-  "description": "中英对照 · AI 简释待审核。QUDT 双语标签，部分译名经校订。"
+  "description": "中英对照 · AI 简释待审核。QUDT 英文标签，中文含 AI 补译和校订。"
 }

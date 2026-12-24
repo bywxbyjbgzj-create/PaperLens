@@ -39,12 +39,46 @@ class _DATA_BLOB(ctypes.Structure):
     ]
 
 
+_DPAPI_LIBS: tuple[object, object] | None = None
+
+
+def _get_dpapi_libs():
+    global _DPAPI_LIBS
+    if _DPAPI_LIBS is not None:
+        return _DPAPI_LIBS
+    crypt32 = ctypes.windll.crypt32
+    kernel32 = ctypes.windll.kernel32
+    crypt32.CryptProtectData.argtypes = [
+        ctypes.POINTER(_DATA_BLOB),
+        wintypes.LPCWSTR,
+        ctypes.POINTER(_DATA_BLOB),
+        wintypes.LPVOID,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        ctypes.POINTER(_DATA_BLOB),
+    ]
+    crypt32.CryptProtectData.restype = wintypes.BOOL
+    crypt32.CryptUnprotectData.argtypes = [
+        ctypes.POINTER(_DATA_BLOB),
+        ctypes.POINTER(wintypes.LPWSTR),
+        ctypes.POINTER(_DATA_BLOB),
+        wintypes.LPVOID,
+        wintypes.LPVOID,
+        wintypes.DWORD,
+        ctypes.POINTER(_DATA_BLOB),
+    ]
+    crypt32.CryptUnprotectData.restype = wintypes.BOOL
+    kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
+    kernel32.LocalFree.restype = wintypes.HLOCAL
+    _DPAPI_LIBS = (crypt32, kernel32)
+    return _DPAPI_LIBS
+
+
 def _dpapi_encrypt_bytes(data: bytes) -> bytes | None:
     if sys.platform != "win32" or not data:
         return None
     try:
-        crypt32 = ctypes.windll.crypt32
-        kernel32 = ctypes.windll.kernel32
+        crypt32, kernel32 = _get_dpapi_libs()
         buf = ctypes.create_string_buffer(data, len(data))
         in_blob = _DATA_BLOB(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_byte)))
         out_blob = _DATA_BLOB()
@@ -62,7 +96,8 @@ def _dpapi_encrypt_bytes(data: bytes) -> bytes | None:
         try:
             return ctypes.string_at(out_blob.pbData, out_blob.cbData)
         finally:
-            kernel32.LocalFree(out_blob.pbData)
+            if out_blob.pbData:
+                kernel32.LocalFree(ctypes.cast(out_blob.pbData, wintypes.HLOCAL))
     except Exception:
         return None
 
@@ -71,8 +106,7 @@ def _dpapi_decrypt_bytes(data: bytes) -> bytes | None:
     if sys.platform != "win32" or not data:
         return None
     try:
-        crypt32 = ctypes.windll.crypt32
-        kernel32 = ctypes.windll.kernel32
+        crypt32, kernel32 = _get_dpapi_libs()
         buf = ctypes.create_string_buffer(data, len(data))
         in_blob = _DATA_BLOB(len(data), ctypes.cast(buf, ctypes.POINTER(ctypes.c_byte)))
         out_blob = _DATA_BLOB()
@@ -90,7 +124,8 @@ def _dpapi_decrypt_bytes(data: bytes) -> bytes | None:
         try:
             return ctypes.string_at(out_blob.pbData, out_blob.cbData)
         finally:
-            kernel32.LocalFree(out_blob.pbData)
+            if out_blob.pbData:
+                kernel32.LocalFree(ctypes.cast(out_blob.pbData, wintypes.HLOCAL))
     except Exception:
         return None
 

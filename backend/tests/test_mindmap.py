@@ -6,9 +6,12 @@ Run from backend/:
 from __future__ import annotations
 
 import asyncio
+import atexit
 import json
 import os
+import shutil
 import sys
+import tempfile
 import threading
 import types
 import unittest
@@ -19,15 +22,11 @@ BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-_TEST_DATA_DIR = os.path.join(BACKEND_DIR, "tests", ".tmp_mindmap")
-os.makedirs(_TEST_DATA_DIR, exist_ok=True)
+_TEMP_DATA_OBJ = tempfile.TemporaryDirectory(prefix="paperlens_mindmap_")
+_TEST_DATA_DIR = _TEMP_DATA_OBJ.name
+atexit.register(lambda: shutil.rmtree(_TEST_DATA_DIR, ignore_errors=True))
 os.environ["PAPERLENS_DATA_DIR"] = _TEST_DATA_DIR
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
-
-for _fname in ("paperlens.db", "paperlens.db-wal", "paperlens.db-shm"):
-    _fpath = os.path.join(_TEST_DATA_DIR, _fname)
-    if os.path.exists(_fpath):
-        os.remove(_fpath)
 
 import pymupdf as fitz  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -100,6 +99,10 @@ class MindmapTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         db.init_db()
         cls.client = TestClient(main.app)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.client.close()
 
     def _insert_pdf_paper(self, paper_id: str) -> Path:
         pdf_path = Path(_TEST_DATA_DIR) / "pdfs" / f"{paper_id}.pdf"

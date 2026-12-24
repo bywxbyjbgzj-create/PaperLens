@@ -1,5 +1,6 @@
 # PaperLens — Local user data, databases, secrets & logs (NEVER commit!)
 backend/data/
+backups/
 *.db
 *.db-shm
 *.db-wal
@@ -7,11 +8,15 @@ backend/data/
 *.sqlite3
 *.log
 *.zip
+*.tar.gz
 .env
 .env.*
 !.env.example
 *.key
 *.pem
+*.dpapi
+*.pfx
+*.p12
 desktop-settings.json
 window-state.json
 frontend_override/
@@ -36,6 +41,7 @@ frontend/node_modules/
 frontend/dist/
 desktop/node_modules/
 release/
+win-unpacked/
 .deploy-backup/
 *.exe
 *.blockmap

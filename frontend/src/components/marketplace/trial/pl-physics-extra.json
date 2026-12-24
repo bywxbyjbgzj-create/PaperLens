@@ -7,7 +7,7 @@
     "physics"
   ],
   "domain": "physics",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "languages": [
     "en",
     "zh-CN"
@@ -179,8 +179,116 @@
           "license": "CC-BY-4.0"
         }
       ]
+    },
+    {
+      "id": "pl-physics-extra-mass",
+      "termEn": "Mass",
+      "termZh": "质量",
+      "briefDef": "衡量物体所含物质多少和惯性大小的基本物理量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Mass",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-extra-length",
+      "termEn": "Length",
+      "termZh": "长度",
+      "briefDef": "描述空间两点间距离或物体一维延展大小的基本物理量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Length",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-extra-time",
+      "termEn": "Time",
+      "termZh": "时间",
+      "briefDef": "描述事件先后顺序和过程持续长短的基本物理量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Time",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-extra-area",
+      "termEn": "Area",
+      "termZh": "面积",
+      "briefDef": "衡量平面图形或曲面所围区域大小的几何物理量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Area",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-extra-pressure",
+      "termEn": "Pressure",
+      "termZh": "压强",
+      "briefDef": "垂直作用于单位面积上的力，反映压力集中程度。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Pressure",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-physics-extra-diameter",
+      "termEn": "Diameter",
+      "termZh": "直径",
+      "briefDef": "通过圆或球中心并连接边界两点的线段长度。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Diameter",
+          "license": "CC-BY-4.0"
+        }
+      ]
     }
   ],
   "author": "PaperLens · QUDT",
-  "description": "中英对照 · AI 简释待审核。QUDT 双语标签，部分译名经校订。"
+  "description": "中英对照 · AI 简释待审核。QUDT 英文标签，中文含 AI 补译和校订。"
 }

@@ -1,0 +1,132 @@
+{
+  "id": "pl-math-extra",
+  "name": "几何与统计（试用）",
+  "schemaVersion": 2,
+  "type": "term-pack",
+  "categories": [
+    "Math"
+  ],
+  "domain": "Math",
+  "version": "0.2.0",
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "licensing": {
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "QUDT v3.5.5 · QUDT.org (Ralph Hodgson, Steve Ray) · https://raw.githubusercontent.com/qudt/qudt-public-repo/v3.5.5/src/main/rdf/vocab/quantitykinds/VOCAB_QUDT-QUANTITY-KINDS-ALL.ttl · CC BY 4.0 · 选编原库英文标签，自编中文简释。非官方版本。 中文译名经补译或校订，简释为 AI 草稿。"
+  },
+  "terms": [
+    {
+      "id": "pl-math-extra-curvature",
+      "termEn": "Curvature",
+      "termZh": "曲率",
+      "briefDef": "描述曲线或曲面偏离直线或平面的程度，曲线上某点的曲率等于其密切圆半径的倒数。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Curvature",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-math-extra-radius",
+      "termEn": "Radius",
+      "termZh": "半径",
+      "briefDef": "从圆或球心到其边界任意一点的距离，也指该线段的长度。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Radius",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-math-extra-radiusofcurvature",
+      "termEn": "Radius of Curvature",
+      "termZh": "曲率半径",
+      "briefDef": "曲线上某点密切圆的半径，其数值等于该点曲率的倒数，用于刻画曲线弯曲程度。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/RadiusOfCurvature",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-math-extra-volume",
+      "termEn": "Volume",
+      "termZh": "体积",
+      "briefDef": "几何体在三维空间中所占空间大小，常用立方单位度量，是重要的几何量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Volume",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-math-extra-informationentropy",
+      "termEn": "Information Entropy",
+      "termZh": "信息熵",
+      "briefDef": "度量随机变量或事件不确定性的统计量，等于各结果概率与其对数乘积之和的负值。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/InformationEntropy",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-math-extra-statisticalweight",
+      "termEn": "Statistical Weight",
+      "termZh": "统计权重",
+      "briefDef": "描述某一状态或特征在统计中出现可能性的相对权重，可不经过归一化处理。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/StatisticalWeight",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    }
+  ],
+  "author": "PaperLens · QUDT",
+  "description": "中英对照 · AI 简释待审核。QUDT 英文标签，中文含 AI 补译和校订。"
+}

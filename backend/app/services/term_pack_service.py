@@ -650,7 +650,7 @@ async def refresh_registry(reg: dict[str, Any]) -> dict[str, Any]:
     reg_url = net_utils.validate_http_url(reg["url"])
     try:
         async with net_utils.make_async_client(timeout=5.0) as client:
-            data = await net_utils.fetch_json_limited(client, reg_url)
+            data = await net_utils.fetch_json_limited(client, reg_url, block_private=True)
         normalized = catalog.subscription_items(data, reg)
     except Exception as exc:
         err_msg = (
@@ -677,7 +677,7 @@ async def fetch_remote_pack(url: str, entry: dict | None = None, *, official: bo
     from_cache = data is not None
     if data is None:
         async with net_utils.make_async_client(timeout=8.0) as client:
-            data = await net_utils.fetch_bytes_limited(client, safe_url)
+            data = await net_utils.fetch_bytes_limited(client, safe_url, block_private=True, official=official)
     digest = hashlib.sha256(data).hexdigest()
     if entry and entry.get("sha256") and digest != entry["sha256"]:
         raise ValueError("文件摘要不匹配，请刷新目录后重试")

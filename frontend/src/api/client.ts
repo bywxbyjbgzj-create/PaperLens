@@ -3,6 +3,7 @@ import type {
   CatalogPackItem,
   PackRequest,
   PackPreview,
+  PaperGlossaryResponse,
   ClassificationRule,
   ClassifyPreviewResponse,
   Collection,
@@ -42,10 +43,12 @@ import type {
   TaskKey,
   TaskRouteConfig,
   TermEntry,
+  TermJob,
   TermPack,
   TermPackCatalogResponse,
   TermPackSnapshot,
   TermRegistry,
+  TermSearchResponse,
   TocItem,
   ZoteroConfig,
   ZoteroProbeResult,
@@ -59,6 +62,12 @@ export interface BootstrapResponse {
   trashPapers?: Paper[]
   trashCount?: number
   terms: TermEntry[]
+  termsMode?: 'summary' | 'full'
+  termsCount?: number
+  termsRevision?: number
+  scopeRevision?: number
+  catalogGeneration?: string
+  matcherRevision?: string
   termPacks?: TermPack[]
   providers: ModelProvider[]
   taskRoutes: TaskRouteConfig[]
@@ -71,7 +80,12 @@ export interface PaperTermsResponse {
   justIndexed?: boolean
   pageCount?: number
   termsIndexed?: boolean
+  termsRevision?: number
+  scopeRevision?: number
+  indexStatus?: string
 }
+
+const SUMMARY_MODE_HEADERS = { 'X-PaperLens-Terms-Mode': 'summary' }
 
 async function requestJson<T>(url: string, options?: RequestInit): Promise<T> {
   const res = await fetch(url, {
@@ -228,7 +242,10 @@ export async function consumeSseJsonEvents<T>(
 }
 
 export const api = {
-  bootstrap: () => requestJson<BootstrapResponse>('/api/bootstrap'),
+  bootstrap: (termsMode: 'summary' | 'full' = 'summary') =>
+    requestJson<BootstrapResponse>(`/api/bootstrap?termsMode=${termsMode}`, {
+      headers: termsMode === 'summary' ? SUMMARY_MODE_HEADERS : undefined,
+    }),
 
   createCollection: (name: string, parentId: string | null) =>
     requestJson<Collection>('/api/collections', {
@@ -503,11 +520,75 @@ export const api = {
       method: 'DELETE',
     }),
 
+  searchTerms: (
+    params: {
+      q?: string
+      paperId?: string
+      packId?: string
+      category?: string
+      domain?: string
+      origin?: string
+      status?: string
+      cursor?: string | null
+      limit?: number
+    },
+    signal?: AbortSignal,
+  ) => {
+    const sp = new URLSearchParams()
+    if (params.q) sp.set('q', params.q)
+    if (params.paperId) sp.set('paperId', params.paperId)
+    if (params.packId && params.packId !== 'all') sp.set('packId', params.packId)
+    if (params.category && params.category !== 'all') sp.set('category', params.category)
+    if (params.domain && params.domain !== 'all') sp.set('domain', params.domain)
+    if (params.origin && params.origin !== 'all') sp.set('origin', params.origin)
+    if (params.status && params.status !== 'all') sp.set('status', params.status)
+    if (params.cursor) sp.set('cursor', params.cursor)
+    if (params.limit) sp.set('limit', String(params.limit))
+    return requestJson<TermSearchResponse>(`/api/terms/search?${sp.toString()}`, { signal })
+  },
+
+  batchTerms: (ids: string[], paperId?: string, signal?: AbortSignal) =>
+    requestJson<{ items: TermEntry[]; missingIds: string[]; revision: number }>('/api/terms/batch', {
+      method: 'POST',
+      body: JSON.stringify({ ids, paperId }),
+      signal,
+    }),
+
+  patchTermLearning: (termId: string, patch: { favorited?: boolean; mastered?: boolean }) =>
+    requestJson<{ termId: string; favorited: boolean; mastered: boolean; updatedAt: string }>(
+      `/api/terms/${encodeURIComponent(termId)}/learning`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      },
+    ),
+
+  getPaperGlossary: (
+    paperId: string,
+    params?: { sort?: 'freq' | 'first' | 'alpha'; status?: 'all' | 'favorited' | 'unmastered' | 'mastered'; cursor?: string | null; limit?: number },
+    signal?: AbortSignal,
+  ) => {
+    const sp = new URLSearchParams()
+    if (params?.sort) sp.set('sort', params.sort)
+    if (params?.status) sp.set('status', params.status)
+    if (params?.cursor) sp.set('cursor', params.cursor)
+    if (params?.limit) sp.set('limit', String(params.limit))
+    return requestJson<PaperGlossaryResponse>(
+      `/api/papers/${encodeURIComponent(paperId)}/glossary?${sp.toString()}`,
+      { signal },
+    )
+  },
+
   paperCoverage: (id: string, signal: AbortSignal) =>
     requestJson<{
-      total: number; covered: number; fullText: boolean; scanned: number
-      details: { name: string; hits: number; covered: boolean }[]
-      recommendations: { id: string; gain: number; examples: string[]; installed: boolean }[]
+      candidates: string[]
+      candidateDetails?: Array<{ phrase: string; normalized: string; hits: number; reason: string }>
+      total: number; covered: number; bilingual?: number; defined?: number; missing?: number
+      ambiguousCount?: number; fullText: boolean; scanned: number
+      scope?: { textScope: string; indexStatus: string; syncedIndexes?: number; totalIndexes?: number; generation?: string; readablePacks?: number }
+      revision?: number
+      details: Array<{ id?: string; name: string; translation: string; hits: number; covered: boolean; hasTranslation?: boolean; hasDefinition?: boolean }>
+      recommendations: Array<{ id: string; gain: number; additional: number; examples: string[]; installed: boolean; enabled?: boolean; action?: string; sizeBytes?: number; alternatives?: string[]; duplicateOf?: string }>
     }>(`/api/term-packs/coverage/${encodeURIComponent(id)}`, { signal }),
 
   getTermPackCatalog: (refresh = false) =>
@@ -518,11 +599,29 @@ export const api = {
       `/api/term-packs/builtin/${encodeURIComponent(packId)}`,
     ),
 
-  previewTermPack: (payload: PackRequest) =>
+  previewTermPack: (payload: PackRequest & { summaryOnly?: boolean }) =>
     requestJson<PackPreview>('/api/term-packs/preview', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  getPreviewEntries: (
+    previewId: string,
+    params?: { q?: string; filter?: string; offset?: number; limit?: number },
+    signal?: AbortSignal,
+  ) => {
+    const sp = new URLSearchParams()
+    if (params?.q) sp.set('q', params.q)
+    if (params?.filter) sp.set('filter', params.filter)
+    if (params?.offset !== undefined) sp.set('offset', String(params.offset))
+    if (params?.limit !== undefined) sp.set('limit', String(params.limit))
+    return requestJson<{
+      items: Array<PackPreview['pack']['terms'][number] & { _index?: number; _hasConflict?: boolean; _hasAliasConflict?: boolean }>
+      total: number
+      offset: number
+      nextOffset: number | null
+    }>(`/api/term-packs/previews/${encodeURIComponent(previewId)}/entries?${sp.toString()}`, { signal })
+  },
 
   inspectCsvPack: (payload: { csvText: string; filename?: string; delimiter?: string }) =>
     requestJson<CsvInspectResponse>('/api/term-packs/csv/inspect', {
@@ -536,11 +635,24 @@ export const api = {
     packMeta: Record<string, unknown>
     delimiter?: string
     aliasDelimiter?: string
+    importMode?: 'standard' | 'bilingual_basic'
   }) =>
     requestJson<PackPreview>('/api/term-packs/csv/preview', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  createTermJob: (action: TermJob['action'], payload: Record<string, unknown> = {}, idempotencyKey?: string) =>
+    requestJson<TermJob>('/api/term-packs/jobs', {
+      method: 'POST',
+      body: JSON.stringify({ action, payload, idempotencyKey }),
+    }),
+
+  getTermJob: (jobId: string, signal?: AbortSignal) =>
+    requestJson<TermJob>(`/api/term-packs/jobs/${encodeURIComponent(jobId)}`, { signal }),
+
+  cancelTermJob: (jobId: string) =>
+    requestJson<TermJob>(`/api/term-packs/jobs/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' }),
 
   installTermPack: (payload: {
     previewId?: string
@@ -563,8 +675,9 @@ export const api = {
       preservedCount?: number
       snapshotId?: string | null
       bootstrap: BootstrapResponse
-    }>('/api/term-packs/install', {
+    }>('/api/term-packs/install?termsMode=summary', {
       method: 'POST',
+      headers: SUMMARY_MODE_HEADERS,
       body: JSON.stringify(payload),
     }),
 
@@ -583,8 +696,9 @@ export const api = {
       preservedCount: number
       snapshotId?: string | null
       bootstrap: BootstrapResponse
-    }>(`/api/term-packs/${encodeURIComponent(packId)}/rollback`, {
+    }>(`/api/term-packs/${encodeURIComponent(packId)}/rollback?termsMode=summary`, {
       method: 'POST',
+      headers: SUMMARY_MODE_HEADERS,
       body: JSON.stringify({ snapshotId }),
     }),
 

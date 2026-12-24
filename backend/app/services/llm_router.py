@@ -125,6 +125,15 @@ def _resolve_route(task_key: str) -> tuple[dict[str, Any], dict[str, Any], bool]
     return route, provider, is_cloud
 
 
+def has_route(task_key: str) -> bool:
+    """Return True if the given task route is configured and usable."""
+    try:
+        _resolve_route(task_key)
+        return True
+    except Exception:
+        return False
+
+
 def _is_loopback_url(base_url: str) -> bool:
     host = (urlparse(base_url.strip()).hostname or "").lower()
     return host in {"127.0.0.1", "localhost", "::1"}

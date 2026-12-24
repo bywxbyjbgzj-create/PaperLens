@@ -7,7 +7,7 @@
     "nlp"
   ],
   "domain": "nlp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "languages": [
     "en",
     "zh-CN"
@@ -202,6 +202,114 @@
         {
           "title": "AIO 2026-07-22",
           "url": "https://w3id.org/aio/EmbeddingLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-nlp-extra-word2vec",
+      "termEn": "word2vec",
+      "termZh": "词向量模型",
+      "briefDef": "将词语映射为稠密向量，使语义和用法相近的词在向量空间中彼此接近的表示学习方法。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/word2vec",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-nlp-extra-textvectorizationlayer",
+      "termEn": "TextVectorization Layer",
+      "termZh": "文本向量化层",
+      "briefDef": "把原始文本转换为固定格式数值张量供后续网络使用的预处理层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/TextVectorizationLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-nlp-extra-textpreprocessinglayer",
+      "termEn": "Text Preprocessing Layer",
+      "termZh": "文本预处理层",
+      "briefDef": "对文本执行标准化、清洗或分词等步骤，为模型输入做准备的处理层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/TextPreprocessingLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-nlp-extra-retrievalaugmentedllm",
+      "termEn": "Retrieval-Augmented LLM",
+      "termZh": "检索增强大语言模型",
+      "briefDef": "结合外部知识库检索结果来补充上下文并改进生成内容的大语言模型。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/RetrievalAugmentedLLM",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-nlp-extra-instructiontunedllm",
+      "termEn": "Instruction-Tuned LLM",
+      "termZh": "指令微调大语言模型",
+      "briefDef": "在大规模指令与回答数据上进一步微调，使其能遵循用户指令的语言模型。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/InstructionTunedLLM",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-nlp-extra-mixtureofexpertsllm",
+      "termEn": "Mixture-of-Experts LLM",
+      "termZh": "混合专家大语言模型",
+      "briefDef": "包含多个专家子网络和门控路由机制，按输入动态选择专家计算的语言模型。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/MixtureofExpertsLLM",
           "license": "CC-BY-4.0"
         }
       ]

@@ -3,12 +3,13 @@
   "private": true,
   "author": "Topology",
   "license": "AGPL-3.0-only",
-  "version": "0.1.0",
+  "version": "1.9.9",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --port 4173"
+    "preview": "vite preview --port 4173",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.2.5",

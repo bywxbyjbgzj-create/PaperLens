@@ -1,3 +1,20 @@
+// One-to-one substitutions keep selection offsets and the displayed PDF text intact.
+function matchText(text: string) {
+  return text.replace(/[\u2010\u2011]/g, '-').replace(/[\u00a0\u202f]/g, ' ')
+}
+
+function englishForms(raw: string) {
+  const text = matchText(raw.trim())
+  const forms = [text]
+  if (!/^[A-Za-z][A-Za-z0-9 -]{1,119}$/.test(text)) return forms
+  const last = text.split(/[- ]/).at(-1)!
+  if (/^[A-Z]{2,8}$/.test(last)) forms.push(text + 's')
+  else if (last.length >= 3 && !/(?:s|ing|tional|ism|data|ware|ed)$/i.test(last)) {
+    forms.push(/[^aeiou]y$/i.test(last) ? text.slice(0, -1) + 'ies' : text + (/(ch|sh|x|z)$/i.test(last) ? 'es' : 's'))
+  }
+  return [...new Set(forms.flatMap(f => [f, f.replaceAll('-', ' '), f.replaceAll(' ', '-')]))]
+}
+
 import type {
   FormulaNote,
   Paper,
@@ -89,8 +106,11 @@ export function buildTermMatcher(terms: TermEntry[]): CompiledTermMatcher {
       { raw: entry.termEn, isAlias: false },
       ...entry.aliases.map((a) => ({ raw: a, isAlias: true })),
     ]
+    for (const original of candidates.slice()) {
+      for (const raw of englishForms(original.raw).slice(1)) candidates.push({ raw, isAlias: true })
+    }
     for (const { raw, isAlias } of candidates) {
-      const cleaned = raw.trim()
+      const cleaned = matchText(raw.trim())
       if (cleaned.length < minLen) continue
       const isAcrToken = !isAlias || (!cleaned.includes(' ') && /[A-Z]/.test(cleaned))
       const candCs = baseCs || (strictAcr && isAcrToken)
@@ -147,11 +167,12 @@ export function segmentTextWithTerms(text: string, matcher: CompiledTermMatcher)
     return [{ text }]
   }
 
+  const normalized = matchText(text)
   const rawSpans = new Map<string, { start: number; end: number; surface: string; specs: CandidateSpec[] }>()
   for (const bucket of matcher.buckets) {
     bucket.regex.lastIndex = 0
     let m: RegExpExecArray | null
-    while ((m = bucket.regex.exec(text)) !== null) {
+    while ((m = bucket.regex.exec(normalized)) !== null) {
       const surface = m[0]
       if (!surface) continue
       const specs = bucket.lookup.get(bucket.caseSensitive ? surface : surface.toLowerCase())
@@ -216,7 +237,7 @@ export function segmentTextWithTerms(text: string, matcher: CompiledTermMatcher)
       segments.push({ text: text.slice(cursor, span.start) })
     }
     segments.push({
-      text: span.surface,
+      text: text.slice(span.start, span.end),
       term: surviving[0],
       senses: surviving,
     })

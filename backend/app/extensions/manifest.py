@@ -8,7 +8,12 @@ from urllib.parse import urlsplit
 
 from .. import db
 
-APP_VERSION = "1.9.0"
+APP_VERSION = "1.9.9"
+BASIC_ENTRY_MIN_APP_VERSION = "1.9.8"
+ENTRY_LEVELS = ("basic", "enhanced", "curated")
+PROVENANCE_METHODS = ("source", "crosswalk", "ai", "human", "none", "unknown")
+PROVENANCE_REVIEWS = ("unreviewed", "reviewed", "disputed")
+PLACEHOLDER_DEFS = frozenset({"tbd", "todo", "n/a", "na", "none", "null", "-", "--", "—", "暂无", "待补充", "无"})
 ExtensionType = Literal["term-pack", "plugin", "theme", "prompt-pack", "reading-template", "matrix-template"]
 
 
@@ -83,7 +88,7 @@ def normalize_manifest(raw: dict) -> dict:
     publisher = {"name": publisher} if isinstance(publisher, str) else record(publisher)
     categories = strings(raw.get("categories")) or [str(raw.get("category") or "general")]
     licensing = record(raw.get("licensing"))
-    for field in ("license", "identifier", "attribution", "copyrightHolder", "licenseUrl"):
+    for field in ("license", "identifier", "attribution", "copyrightHolder", "licenseUrl", "modifications", "notice"):
         if field in licensing and not isinstance(licensing[field], str):
             raise ValueError(f"licensing.{field} 必须为字符串")
     declared = db.declared_license(licensing.get("license") or licensing.get("identifier") or raw.get("license"))
@@ -93,7 +98,7 @@ def normalize_manifest(raw: dict) -> dict:
     access = distribution.get("access", "free")
     if access not in ("free", "private"):
         raise ValueError("当前版本不支持此获取方式")
-    return {
+    result = {
         "schemaVersion": int(schema), "type": "term-pack", "id": pack_id,
         "name": name.strip(), "nameEn": str(raw.get("nameEn") or ""),
         "version": str(raw.get("version") or "1.0.0"), "categories": categories,
@@ -108,6 +113,11 @@ def normalize_manifest(raw: dict) -> dict:
         "updatedAtSource": str(raw.get("updatedAt") or raw.get("updatedAtSource") or ""),
         "distribution": {"access": access},
     }
+    if isinstance(raw.get("quality"), dict):
+        result["quality"] = raw["quality"]
+    if isinstance(raw.get("shard"), dict):
+        result["shard"] = raw["shard"]
+    return result
 
 
 def _has_unsafe_nested_quantifier(pattern: str) -> bool:
@@ -199,13 +209,104 @@ def normalize_matching(value: Any) -> dict[str, Any]:
     return result
 
 
+def normalize_provenance(value: Any, source_count: int) -> dict[str, Any]:
+    raw = record(value)
+    if not raw:
+        return {}
+    out: dict[str, Any] = {}
+    for field in ("translation", "definition"):
+        if field not in raw or raw[field] is None:
+            continue
+        fp = record(raw[field])
+        method = fp.get("method")
+        review = fp.get("review")
+        if method not in PROVENANCE_METHODS:
+            raise ValueError(f"provenance.{field}.method 无效：{method}")
+        if review not in PROVENANCE_REVIEWS:
+            raise ValueError(f"provenance.{field}.review 无效：{review}")
+        entry: dict[str, Any] = {"method": method, "review": review}
+        if "sourceRef" in fp and fp["sourceRef"] is not None:
+            sref = fp["sourceRef"]
+            if isinstance(sref, bool) or not isinstance(sref, int) or sref < 0 or sref >= source_count:
+                raise ValueError(f"provenance.{field}.sourceRef 越界：{sref}（sources 共 {source_count} 项）")
+            entry["sourceRef"] = sref
+        for extra_key in ("model", "reviewedAt", "reviewer"):
+            if extra_key in fp and fp[extra_key] is not None:
+                if not isinstance(fp[extra_key], str):
+                    raise ValueError(f"provenance.{field}.{extra_key} 必须为字符串")
+                if fp[extra_key].strip():
+                    entry[extra_key] = fp[extra_key].strip()
+        out[field] = entry
+    if "regionLabels" in raw and raw["regionLabels"] is not None:
+        rlabels = raw["regionLabels"]
+        if not isinstance(rlabels, list):
+            raise ValueError("provenance.regionLabels 必须为数组")
+        norm_labels: list[dict[str, Any]] = []
+        for idx, rl in enumerate(rlabels):
+            item = record(rl)
+            locale = item.get("locale")
+            text = item.get("text")
+            if not isinstance(locale, str) or not locale.strip() or not isinstance(text, str) or not text.strip():
+                raise ValueError(f"provenance.regionLabels[{idx}] 缺少非空 locale 或 text")
+            lbl: dict[str, Any] = {"locale": locale.strip(), "text": text.strip()}
+            if "sourceRef" in item and item["sourceRef"] is not None:
+                sref = item["sourceRef"]
+                if isinstance(sref, bool) or not isinstance(sref, int) or sref < 0 or sref >= source_count:
+                    raise ValueError(f"provenance.regionLabels[{idx}].sourceRef 越界：{sref}")
+                lbl["sourceRef"] = sref
+            norm_labels.append(lbl)
+        out["regionLabels"] = norm_labels
+    return out
+
+
 def normalize_entry(item: dict, pack: dict, trusted: bool) -> dict:
-    en, brief = item.get("termEn"), item.get("briefDef")
-    if not isinstance(en, str) or not en.strip() or not isinstance(brief, str) or not brief.strip():
-        raise ValueError("需要非空 termEn 和 briefDef")
+    en = item.get("termEn")
+    if not isinstance(en, str) or not en.strip():
+        raise ValueError("需要非空 termEn")
+    en_clean = en.strip()
+
+    entry_level_raw = item.get("entryLevel")
+    entry_level: str | None = None
+    if entry_level_raw is not None:
+        if not isinstance(entry_level_raw, str) or entry_level_raw not in ENTRY_LEVELS:
+            raise ValueError(f"不支持的 entryLevel：{entry_level_raw}")
+        entry_level = entry_level_raw
+        if pack["schemaVersion"] != 2:
+            raise ValueError("entryLevel 仅用于 V2 术语包")
+
+    if entry_level == "basic":
+        minimum = (pack.get("compatibility") or {}).get("minAppVersion")
+        if minimum is None or version_number(str(minimum)) < version_number(BASIC_ENTRY_MIN_APP_VERSION):
+            raise ValueError(f"basic 词条要求 compatibility.minAppVersion 至少为 {BASIC_ENTRY_MIN_APP_VERSION}")
+
+    raw_zh = item.get("termZh")
+    if pack["schemaVersion"] == 2 and raw_zh is not None and not isinstance(raw_zh, str):
+        raise ValueError("译名、释义和公式必须为字符串")
+    zh_stripped = raw_zh.strip() if isinstance(raw_zh, str) else ""
+    if entry_level in ("basic", "enhanced", "curated") and not zh_stripped:
+        raise ValueError(f"{entry_level} 词条需要非空 termZh")
+
+    raw_brief = item.get("briefDef")
+    if raw_brief is not None and not isinstance(raw_brief, str):
+        raise ValueError("译名、释义和公式必须为字符串")
+    brief_stripped = raw_brief.strip() if isinstance(raw_brief, str) else ""
+
+    if entry_level == "basic":
+        if "briefDef" in item and item["briefDef"] is not None:
+            if not brief_stripped:
+                raise ValueError("basic 词条提供 briefDef 时不能为空白")
+            if brief_stripped.casefold() in PLACEHOLDER_DEFS:
+                raise ValueError("briefDef 不能为占位符")
+            if brief_stripped.casefold() == en_clean.casefold() or (zh_stripped and brief_stripped == zh_stripped):
+                raise ValueError("briefDef 不能直接复制 termEn 或 termZh")
+    else:
+        if not brief_stripped:
+            raise ValueError("需要非空 termEn 和 briefDef")
+
     if pack["schemaVersion"] == 2:
-        if any(not isinstance(item[k], str) for k in ("termZh", "detailDef", "formula") if k in item):
+        if any(not isinstance(item[k], str) for k in ("detailDef", "formula") if k in item):
             raise ValueError("译名、释义和公式必须为字符串")
+
     sources = item.get("sources", [])
     if not isinstance(sources, list) or any(not isinstance(s, dict) for s in sources):
         raise ValueError("sources 必须为来源对象数组")
@@ -214,22 +315,69 @@ def normalize_entry(item: dict, pack: dict, trusted: bool) -> dict:
             raise ValueError("来源名称、标识和链接必须为字符串")
     sources = [{**s, "url": safe_link(s.get("url"))} for s in sources]
     primary = sources[0] if sources else {}
+
+    provenance = normalize_provenance(item.get("provenance"), len(sources))
     verification = record(item.get("verification"))
-    ai = item.get("isAiGenerated") is True or verification.get("status") == "ai_draft"
-    verified = trusted and not ai and (item.get("verified") is True or verification.get("status") == "reviewed")
-    result = {
-        "termEn": en.strip(), "aliases": strings(item.get("aliases")),
-        "termZh": str(item.get("termZh") or "").strip() or en.strip(),
-        "briefDef": brief.strip(), "detailDef": str(item.get("detailDef") or "").strip(),
+
+    has_translation = bool(zh_stripped)
+    if provenance.get("translation", {}).get("method") == "none":
+        has_translation = False
+    elif has_translation and zh_stripped.casefold() == en_clean.casefold() and not provenance:
+        # Legacy packs that filled termZh with termEn must not be counted as bilingual.
+        has_translation = False
+    has_definition = bool(brief_stripped)
+
+    prov_tr = provenance.get("translation") or {}
+    prov_def = provenance.get("definition") or {}
+    ai_from_prov = prov_tr.get("method") == "ai" or prov_def.get("method") == "ai"
+    ai = item.get("isAiGenerated") is True or verification.get("status") == "ai_draft" or ai_from_prov
+    unreviewed_ai = (
+        (prov_tr.get("method") == "ai" and prov_tr.get("review") != "reviewed")
+        or (prov_def.get("method") == "ai" and prov_def.get("review") != "reviewed")
+    )
+    prov_reviewed = (
+        bool(provenance)
+        and (prov_tr.get("review") == "reviewed" if has_translation else True)
+        and (prov_def.get("review") == "reviewed" if has_definition else True)
+        and (prov_tr.get("review") == "reviewed" or prov_def.get("review") == "reviewed")
+    )
+    verified = (
+        trusted
+        and not unreviewed_ai
+        and not (ai and not prov_reviewed)
+        and (item.get("verified") is True or verification.get("status") == "reviewed" or prov_reviewed)
+    )
+
+    concept_id: str | None = None
+    if item.get("conceptId") is not None:
+        raw_cid = identifier(item.get("conceptId"))
+        if trusted:
+            concept_id = raw_cid
+        else:
+            # Isolate third-party self-declared conceptId so it cannot merge onto official concepts.
+            prefix = f"ext.{pack['id']}."
+            concept_id = raw_cid if raw_cid.startswith(prefix) else identifier((prefix + raw_cid)[:160])
+
+    result: dict[str, Any] = {
+        "termEn": en_clean, "aliases": strings(item.get("aliases")),
+        "termZh": zh_stripped if zh_stripped else en_clean,
+        "briefDef": brief_stripped, "detailDef": str(item.get("detailDef") or "").strip(),
         "domain": str(item.get("domain") or pack["domain"]),
         "sourceRights": db.source_rights(item, pack), "userEdited": item.get("userEdited") is True,
         "sourceName": str(item.get("sourceName") or primary.get("title") or primary.get("name") or ""),
         "sourceUrl": safe_link(item.get("sourceUrl") or primary.get("url")),
         "verified": verified, "isAiGenerated": ai,
+        "hasTranslation": has_translation, "hasDefinition": has_definition,
         "sources": sources, "verification": verification,
         "formula": str(item.get("formula") or ""), "relatedTerms": strings(item.get("relatedTerms")),
         "matching": normalize_matching(item.get("matching")),
     }
+    if entry_level is not None:
+        result["entryLevel"] = entry_level
+    if concept_id is not None:
+        result["conceptId"] = concept_id
+    if provenance:
+        result["provenance"] = provenance
     if item.get("id") or pack["schemaVersion"] == 2:
         result["id"] = identifier(item.get("id"))
     return result

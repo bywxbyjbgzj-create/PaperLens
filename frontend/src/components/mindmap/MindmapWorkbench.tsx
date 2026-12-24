@@ -1105,6 +1105,7 @@ export function MindmapWorkbench({
             }
           >
             <MindmapNodeDrawer
+              paperId={paper.id}
               node={selectedNode}
               originalTitle={selectedNode.id.startsWith('n_toc_') ? sourceTree?.nodes[selectedNode.id]?.title : undefined}
               isRoot={selectedNode.id === tree.rootId}

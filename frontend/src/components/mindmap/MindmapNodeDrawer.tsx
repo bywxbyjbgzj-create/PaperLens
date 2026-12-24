@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react'
 import { useI18n } from '../../i18n'
+import { api } from '../../api/client'
 import type {
   FormulaNote,
   MindmapAttachedRef,
@@ -25,11 +26,13 @@ import type {
   NoteType,
   PaperAnnotation,
   StoredNote,
+  TermEntry,
 } from '../../types'
 import { MathText } from '../MathText'
 import { BRANCH_PALETTE } from './mindmapLayout'
 
 interface MindmapNodeDrawerProps {
+  paperId?: string
   node: MindmapNode
   originalTitle?: string
   isRoot: boolean
@@ -58,6 +61,7 @@ const KIND_OPTIONS: { value: MindmapNodeKind; zh: string; en: string }[] = [
 ]
 
 export function MindmapNodeDrawer({
+  paperId,
   node,
   originalTitle,
   isRoot,
@@ -79,12 +83,23 @@ export function MindmapNodeDrawer({
   const [summaryDraft, setSummaryDraft] = useState(node.summary)
   const [previewMath, setPreviewMath] = useState(false)
   const [attachPickerOpen, setAttachPickerOpen] = useState(false)
+  const [relatedTerms, setRelatedTerms] = useState<TermEntry[]>([])
 
   useEffect(() => {
     setTitleDraft(node.title)
     setSummaryDraft(node.summary)
     setAttachPickerOpen(false)
-  }, [node.id, node.title, node.summary])
+    const rawQ = (node.title || '').replace(/[\$\\{}()\[\]]+/g, ' ').trim().split(/\s+/).slice(0, 3).join(' ')
+    if (!paperId || rawQ.length < 2) {
+      setRelatedTerms([])
+      return
+    }
+    const ctrl = new AbortController()
+    api.searchTerms({ q: rawQ, paperId, limit: 6 }, ctrl.signal)
+      .then((res) => { if (!ctrl.signal.aborted) setRelatedTerms(res.items) })
+      .catch(() => { if (!ctrl.signal.aborted) setRelatedTerms([]) })
+    return () => ctrl.abort()
+  }, [paperId, node.id, node.title, node.summary])
 
   const pal = BRANCH_PALETTE[node.kind] ?? BRANCH_PALETTE.section
   const ev = node.evidence
@@ -557,6 +572,34 @@ export function MindmapNodeDrawer({
             </div>
           )}
         </div>
+
+        {/* Related Terms (dynamic local match, never writes back into node text) */}
+        {relatedTerms.length > 0 && (
+          <div className="space-y-1.5 pt-2" style={{ borderTop: '1px solid var(--border-soft)' }}>
+            <div className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+              {bi('相关术语（本地匹配）', 'Related Terms (Local)')}
+            </div>
+            <div className="space-y-1">
+              {relatedTerms.map((rt) => (
+                <div
+                  key={rt.id}
+                  className="px-2 py-1.5 rounded-lg text-[11.5px]"
+                  style={{ backgroundColor: 'var(--bg-canvas)', border: '1px solid var(--border-soft)' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <strong className="truncate">{rt.termEn}</strong>
+                    <span className="text-[10.5px] shrink-0" style={{ color: 'var(--accent)' }}>
+                      {rt.hasTranslation === false ? bi('暂无译名', 'No translation') : rt.termZh}
+                    </span>
+                  </div>
+                  <div className="text-[10.5px] mt-0.5 line-clamp-2" style={{ color: 'var(--text-muted)' }}>
+                    {rt.briefDef || bi('已有译名，暂无释义', 'Translation only, no definition yet')}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Footer AI branch deep-dive button */}

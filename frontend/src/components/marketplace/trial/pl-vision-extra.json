@@ -7,7 +7,7 @@
     "vision"
   ],
   "domain": "vision",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "languages": [
     "en",
     "zh-CN"
@@ -194,6 +194,114 @@
         {
           "title": "AIO 2026-07-22",
           "url": "https://w3id.org/aio/ImageAugmentationLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-randomfliplayer",
+      "termEn": "RandomFlip Layer",
+      "termZh": "随机翻转层",
+      "briefDef": "训练时以随机方式对图像做水平或垂直翻转以扩充样本的预处理层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/RandomFlipLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-randomrotationlayer",
+      "termEn": "RandomRotation Layer",
+      "termZh": "随机旋转层",
+      "briefDef": "训练时在设定范围内随机旋转图像以增强模型鲁棒性的预处理层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/RandomRotationLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-randomcroplayer",
+      "termEn": "RandomCrop Layer",
+      "termZh": "随机裁剪层",
+      "briefDef": "训练时从图像中随机截取局部区域并缩放到目标尺寸的预处理层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/RandomCropLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-zeropadding2dlayer",
+      "termEn": "ZeroPadding2D Layer",
+      "termZh": "二维零填充层",
+      "briefDef": "在二维特征图四周补充零值，用于调整输出尺寸或保留边缘信息的网络层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/ZeroPadding2DLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-upsampling2dlayer",
+      "termEn": "UpSampling2D Layer",
+      "termZh": "二维上采样层",
+      "briefDef": "通过重复行和列等方式扩大二维特征图空间尺寸的网络层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/UpSampling2DLayer",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-vision-extra-globalmaxpooling2dlayer",
+      "termEn": "GlobalMaxPooling2D Layer",
+      "termZh": "二维全局最大池化层",
+      "briefDef": "在每个通道的全部空间位置上取最大值，将二维特征图压缩为通道向量的网络层。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/GlobalMaxPooling2DLayer",
           "license": "CC-BY-4.0"
         }
       ]

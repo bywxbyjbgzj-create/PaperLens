@@ -130,14 +130,22 @@ def build_pack_from_csv(
     pack_meta: dict[str, Any] | None = None,
     delimiter: str | None = None,
     alias_delimiter: str = "|",
+    import_mode: str = "standard",
 ) -> tuple[dict[str, Any], list[int]]:
+    if import_mode not in ("standard", "bilingual_basic"):
+        raise ValueError("不支持的 CSV 导入模式")
     headers, data_rows, _ = _parse_rows(csv_text, delimiter=delimiter)
     header_index: dict[str, int] = {}
     for idx, h in enumerate(headers):
         if h and h not in header_index:
             header_index[h] = idx
 
-    for req_field, label in (("termEn", "英文原词"), ("briefDef", "简明释义")):
+    required_fields = (
+        (("termEn", "英文原词"), ("termZh", "中文译名"))
+        if import_mode == "bilingual_basic"
+        else (("termEn", "英文原词"), ("briefDef", "简明释义"))
+    )
+    for req_field, label in required_fields:
         col_name = str(mapping.get(req_field) or "").strip()
         if not col_name or col_name not in header_index:
             raise ValueError(f"请先映射必填列：{label} ({req_field})")
@@ -164,13 +172,21 @@ def build_pack_from_csv(
 
     terms: list[dict[str, Any]] = []
     invalid_rows: list[int] = []
+    sense_counts: dict[tuple[str, str], int] = {}
     for row_num, row in enumerate(data_rows, start=2):
         en = cell(row, "termEn")
+        raw_zh = cell(row, "termZh")
         brief = cell(row, "briefDef")
-        if not en or not brief:
-            invalid_rows.append(row_num)
-            continue
-        term_zh = cell(row, "termZh") or en
+        if import_mode == "bilingual_basic":
+            if not en or not raw_zh:
+                invalid_rows.append(row_num)
+                continue
+            term_zh = raw_zh
+        else:
+            if not en or not brief:
+                invalid_rows.append(row_num)
+                continue
+            term_zh = raw_zh or en
         aliases = _split_list(cell(row, "aliases"), sep)
         detail = cell(row, "detailDef")
         domain = cell(row, "domain") or pack_domain
@@ -192,15 +208,36 @@ def build_pack_from_csv(
             raw_matching["excludeSections"] = ex_secs
         matching = normalize_matching(raw_matching) if raw_matching else {}
 
+        if import_mode == "bilingual_basic":
+            norm_en = re.sub(r"\s+", " ", en).strip().casefold()
+            norm_dom = re.sub(r"[^\w]+", "-", domain.strip().lower()).strip("-") or "general"
+            skey = (norm_dom, norm_en)
+            sense_idx = sense_counts.get(skey, 0)
+            sense_counts[skey] = sense_idx + 1
+            key_material = f"{raw_id}|{norm_dom}|{norm_en}|{sense_idx}"
+            stable_hash = hashlib.sha256(key_material.encode("utf-8")).hexdigest()[:12]
+            entry_id = f"csv-{norm_dom[:24]}-{stable_hash}"
+        else:
+            entry_id = f"csv-{row_num}"
+
         entry: dict[str, Any] = {
-            "id": f"csv-{row_num}",
+            "id": entry_id,
             "termEn": en,
             "termZh": term_zh,
             "aliases": aliases,
-            "briefDef": brief,
             "detailDef": detail,
             "domain": domain,
         }
+        if import_mode == "bilingual_basic":
+            entry["entryLevel"] = "basic"
+            if brief:
+                entry["briefDef"] = brief
+            entry["provenance"] = {
+                "translation": {"method": "source", "review": "unreviewed", **({"sourceRef": 0} if src_url or src_name else {})},
+                "definition": {"method": "source" if brief else "none", "review": "unreviewed"},
+            }
+        else:
+            entry["briefDef"] = brief
         if formula:
             entry["formula"] = formula
         if related:
@@ -210,12 +247,19 @@ def build_pack_from_csv(
         if src_url:
             entry["sourceUrl"] = src_url
             entry["sources"] = [{"title": src_name or en, "url": src_url}]
+        elif src_name and import_mode == "bilingual_basic":
+            entry["sources"] = [{"title": src_name}]
         if matching:
             entry["matching"] = matching
         terms.append(entry)
 
     if not terms:
-        raise ValueError("CSV 中没有有效词条（每条至少需要英文原词与简明释义）")
+        msg = (
+            "CSV 中没有有效词条（双语基础模式每条需要英文原词与中文译名）"
+            if import_mode == "bilingual_basic"
+            else "CSV 中没有有效词条（每条至少需要英文原词与简明释义）"
+        )
+        raise ValueError(msg)
 
     pack_payload: dict[str, Any] = {
         "schemaVersion": 2,

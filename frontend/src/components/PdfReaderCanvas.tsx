@@ -1,10 +1,10 @@
-import { coveredColor, selectionSentence, textBounds } from '../utils/readingSelection'
+import { coveredColor, selectionSentence } from '../utils/readingSelection'
 import { extractTextItems, readHighlightFragment, readPdfSelection, textRunProps, type PositionedTextItem } from '../utils/pdfText'
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'
 import pdfWorkerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'
 import katex from 'katex'
-import { ArrowLeft, ChevronDown, ChevronUp, Crop, FileUp, Loader2, Search, X } from 'lucide-react'
+import { ArrowLeft, Loader2 } from 'lucide-react'
 import { api } from '../api/client'
 import { useOverflowDragPan } from '../hooks/useOverflowDragPan'
 import { useI18n } from '../i18n'
@@ -28,7 +28,6 @@ import {
   PDF_BASE_SCALE,
 } from '../utils/zoom'
 import { ContinuousPdfPage } from './ContinuousPdfPage'
-import { MathBlock } from './MathText'
 import {
   extractNormalizedSelectionRects,
   hitTestPageOccurrence,
@@ -37,19 +36,13 @@ import {
 } from './PdfPageOverlays'
 import type { TextSelectionState } from './SelectionFloatMenu'
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
+import { usePdfSnipCapture, type SnipCapturePayload } from '../hooks/usePdfSnipCapture'
+import { PdfFindBar } from './reader/PdfFindBar'
+import { PdfDragDropOverlay, PdfSnipModeBanner, PdfSnipSelectionLayer } from './reader/PdfSnipOverlay'
+import { DemoPaperArticle, ZoteroMetadataArticle } from './reader/ReaderFallbackArticles'
+export type { SnipCapturePayload }
 
-export interface SnipCapturePayload {
-  pageNum: number
-  imageDataUrl?: string | null
-  fallbackText?: string
-  anchorRect: {
-    left: number
-    top: number
-    bottom: number
-    right: number
-  }
-}
+pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
 interface PrerenderEntry {
   canvas: HTMLCanvasElement
@@ -175,10 +168,12 @@ export function PdfReaderCanvas({
   onJumpBack,
 }: PdfReaderCanvasProps) {
   const { bi } = useI18n()
-  const matcher = useMemo(() => buildTermMatcher(terms), [terms])
-  const [dragOver, setDragOver] = useState(false)
-
   const pdfSourceUrl = paper.pdfUrl || paper.localPdfUrl
+  const matcher = useMemo(
+    () => (pdfSourceUrl || terms.length === 0 || terms.length > 5000 ? buildTermMatcher([]) : buildTermMatcher(terms)),
+    [pdfSourceUrl, terms],
+  )
+  const [dragOver, setDragOver] = useState(false)
   const mainRef = useRef<HTMLElement | null>(null)
   const dragPan = useOverflowDragPan(mainRef, {
     disabled: snipMode,
@@ -254,17 +249,6 @@ export function PdfReaderCanvas({
 
   // Single-page adjacent pre-render cache (#7)
   const prerenderCacheRef = useRef<Map<string, PrerenderEntry>>(new Map())
-
-  const [snipDrag, setSnipDrag] = useState<{
-    startX: number
-    startY: number
-    currX: number
-    currY: number
-  } | null>(null)
-
-  useEffect(() => {
-    if (!snipMode) setSnipDrag(null)
-  }, [snipMode])
 
   useLayoutEffect(() => {
     if (!findOpen) return
@@ -1000,14 +984,18 @@ export function PdfReaderCanvas({
             strict: 'ignore',
           })
         } catch {
-          html = chunk.value
+          html = ''
         }
-        return (
+        return html ? (
           <span
             key={`${keyPrefix}-km-${cIdx}`}
             className="align-baseline"
             dangerouslySetInnerHTML={{ __html: html }}
           />
+        ) : (
+          <span key={`${keyPrefix}-km-${cIdx}`} className="align-baseline">
+            {chunk.value}
+          </span>
         )
       }
 
@@ -1208,170 +1196,20 @@ export function PdfReaderCanvas({
     }
   }
 
-  const extractSnipFallbackText = (
-    canvas: HTMLCanvasElement,
-    anchorRect: { left: number; top: number; right: number; bottom: number },
-  ): string | undefined => {
-    const pageEl = canvas.closest('[data-pdf-page]')
-    if (!pageEl) return undefined
-    const spans = pageEl.querySelectorAll('.pdf-text-layer > span')
-    if (!spans.length) return undefined
-
-    const hits: { top: number; left: number; text: string }[] = []
-    spans.forEach((el) => {
-      const txt = (el.textContent || '')
-        .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ufffd]+/g, ' ')
-        .trim()
-      if (!txt) return
-      const r = textBounds(el)
-      if (r.width <= 0 || r.height <= 0) return
-      if (
-        r.right >= anchorRect.left - 2 &&
-        r.left <= anchorRect.right + 2 &&
-        r.bottom >= anchorRect.top - 2 &&
-        r.top <= anchorRect.bottom + 2
-      ) {
-        hits.push({ top: r.top, left: r.left, text: txt })
-      }
-    })
-    if (hits.length === 0) return undefined
-    hits.sort((a, b) => (Math.abs(a.top - b.top) > 5 ? a.top - b.top : a.left - b.left))
-    const lines: string[] = []
-    let currTop = hits[0].top
-    let row: string[] = []
-    for (const h of hits) {
-      if (Math.abs(h.top - currTop) > 5) {
-        lines.push(row.join(' '))
-        row = [h.text]
-        currTop = h.top
-      } else {
-        row.push(h.text)
-      }
-    }
-    if (row.length > 0) lines.push(row.join(' '))
-    const joined = lines.join('\n').trim()
-    return joined || undefined
-  }
-
-  const captureCanvasSnip = (
-    pageNum: number,
-    canvas: HTMLCanvasElement,
-    containerRect: DOMRect,
-    box: { left: number; top: number; width: number; height: number },
-  ) => {
-    const anchorRect = {
-      left: containerRect.left + box.left,
-      top: containerRect.top + box.top,
-      right: containerRect.left + box.left + box.width,
-      bottom: containerRect.top + box.top + box.height,
-    }
-    const scaleX = canvas.width / Math.max(1, containerRect.width)
-    const scaleY = canvas.height / Math.max(1, containerRect.height)
-    const sx = Math.max(0, Math.floor(box.left * scaleX))
-    const sy = Math.max(0, Math.floor(box.top * scaleY))
-    const sw = Math.min(canvas.width - sx, Math.max(1, Math.floor(box.width * scaleX)))
-    const sh = Math.min(canvas.height - sy, Math.max(1, Math.floor(box.height * scaleY)))
-
-    const off = document.createElement('canvas')
-    off.width = sw
-    off.height = sh
-    const ctx = off.getContext('2d')
-    if (ctx) {
-      ctx.fillStyle = '#FFFFFF'
-      ctx.fillRect(0, 0, sw, sh)
-      ctx.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh)
-      const imageDataUrl = off.toDataURL('image/png')
-      const fallbackText = extractSnipFallbackText(canvas, anchorRect)
-      onExitSnipMode()
-      onSnipComplete({
-        pageNum,
-        imageDataUrl,
-        fallbackText,
-        anchorRect,
-      })
-    }
-  }
-
   const activeDemoPage =
     paper.demoPages?.find((p) => p.pageNum === currentPage) ?? paper.demoPages?.[0]
 
-  const getSnipBox = () => {
-    if (!snipDrag) return null
-    const left = Math.min(snipDrag.startX, snipDrag.currX)
-    const top = Math.min(snipDrag.startY, snipDrag.currY)
-    const width = Math.abs(snipDrag.currX - snipDrag.startX)
-    const height = Math.abs(snipDrag.currY - snipDrag.startY)
-    return { left, top, width, height }
-  }
-
-  const startSnipDrag = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!snipMode) return
-    e.preventDefault()
-    e.stopPropagation()
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = e.clientX - rect.left
-    const y = e.clientY - rect.top
-    setSnipDrag({ startX: x, startY: y, currX: x, currY: y })
-  }
-
-  const moveSnipDrag = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!snipMode || !snipDrag) return
-    const rect = e.currentTarget.getBoundingClientRect()
-    const x = Math.max(0, Math.min(rect.width, e.clientX - rect.left))
-    const y = Math.max(0, Math.min(rect.height, e.clientY - rect.top))
-    setSnipDrag((prev) => (prev ? { ...prev, currX: x, currY: y } : null))
-  }
-
-  const finishSnipDrag = (e: React.MouseEvent<HTMLDivElement>, isRealPdf: boolean) => {
-    if (!snipMode || !snipDrag) return
-    e.stopPropagation()
-    const box = getSnipBox()
-    const containerRect = e.currentTarget.getBoundingClientRect()
-    setSnipDrag(null)
-
-    if (!box || box.width < 16 || box.height < 12) return
-
-    if (isRealPdf && canvasRef.current) {
-      captureCanvasSnip(currentPage, canvasRef.current, containerRect, box)
-      return
-    }
-
-    const anchorRect = {
-      left: containerRect.left + box.left,
-      top: containerRect.top + box.top,
-      right: containerRect.left + box.left + box.width,
-      bottom: containerRect.top + box.top + box.height,
-    }
-    const fallbackParts: string[] = []
-    if (activeDemoPage) {
-      const allCols = [...activeDemoPage.leftCol, ...activeDemoPage.rightCol]
-      for (const sec of allCols) {
-        if (sec.formula) fallbackParts.push(`$$${sec.formula}$$`)
-      }
-      if (demoArticleRef.current) {
-        const blocks = demoArticleRef.current.querySelectorAll('section')
-        const picked: string[] = []
-        blocks.forEach((blk) => {
-          const r = blk.getBoundingClientRect()
-          const overlaps = !(
-            r.right < anchorRect.left ||
-            r.left > anchorRect.right ||
-            r.bottom < anchorRect.top ||
-            r.top > anchorRect.bottom
-          )
-          if (overlaps) picked.push(blk.textContent?.trim() || '')
-        })
-        if (picked.length > 0) fallbackParts.unshift(...picked)
-      }
-    }
-
-    onExitSnipMode()
-    onSnipComplete({
-      pageNum: currentPage,
-      fallbackText: fallbackParts.join('\n\n') || paper.title,
-      anchorRect,
-    })
-  }
+  const { getSnipBox, captureCanvasSnip, startSnipDrag, moveSnipDrag, finishSnipDrag } =
+    usePdfSnipCapture({
+    snipMode,
+    currentPage,
+    paper,
+    activeDemoPage,
+    canvasRef,
+    demoArticleRef,
+    onExitSnipMode,
+    onSnipComplete,
+  })
 
   const singlePageAnnots = useMemo(
     () => annotations.filter((a) => a.pageNum === currentPage),
@@ -1461,164 +1299,28 @@ export function PdfReaderCanvas({
       }}
       onMouseUp={handleMouseUp}
     >
-      {/* Floating Ctrl+F Search Bar (only shown on demand) */}
       {findOpen && (
-        <div
-          data-find-bar="true"
-          onMouseDown={(e) => e.stopPropagation()}
-          onClick={(e) => e.stopPropagation()}
-          className="animate-bubble sticky top-2 left-2 max-w-full self-end z-30 -mb-10 flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--border)',
-            boxShadow: 'var(--popover-shadow)',
-          }}
-        >
-          <Search className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
-          <input
-            ref={findInputRef}
-            aria-label={bi('在本文内查找', 'Find in paper')}
-            type="text"
-            value={findQuery}
-            onChange={(e) => onFindQueryChange(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                if (findFailed && !e.shiftKey) onFindRetry()
-                else if (e.shiftKey) onFindPrev()
-                else onFindNext()
-              } else if (e.key === 'Escape') {
-                e.preventDefault()
-                onCloseFind()
-              }
-            }}
-            placeholder={bi('在本文内查找…', 'Find in paper…')}
-            className="min-w-0 w-44 sm:w-52 text-xs bg-transparent outline-none"
-            style={{ color: 'var(--text-primary)' }}
-          />
-          <span
-            role="status"
-            className="text-[11px] font-mono-code tabular-nums px-1 shrink-0"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            {findFailed ? (
-              <button type="button" className="underline cursor-pointer" onClick={() => {
-                findInputRef.current?.focus({ preventScroll: true })
-                onFindRetry()
-              }}>
-                {bi('查找失败，重试', 'Search failed. Retry')}
-              </button>
-            ) : findLoading
-              ? bi('检索中…', 'Searching…')
-              : findQuery.trim()
-                ? findHits.length > 0
-                  ? `${activeFindIdx + 1}/${findHits.length}${findMore ? '+' : ''}`
-                  : bi('无匹配', 'No match')
-                : ''}
-          </span>
-          {activeFindHit && (hitsByPage.size > 1 || findMore) && (
-            <select
-              aria-label={bi('跳到匹配页', 'Jump to matching page')}
-              title={bi('跳到该页第一处匹配，括号内为已加载的匹配数', 'Jump to first match on page (loaded match count)')}
-              className="text-[11px] rounded-md max-w-28 min-w-12 py-1 cursor-pointer"
-              style={{ background: 'var(--bg-canvas)', color: 'var(--text-secondary)' }}
-              disabled={findLoading}
-              value={activeFindHit.pageNum}
-              onChange={e => {
-                if (e.target.value === 'more') onFindRetry()
-                else onFindPage(Number(e.target.value))
-                findInputRef.current?.focus({ preventScroll: true })
-              }}
-            >
-              {Array.from(hitsByPage, ([page, hits]) => (
-                <option key={page} value={page}>{bi(`第 ${page} 页`, `Page ${page}`)} ({hits.length})</option>
-              ))}
-              {findMore && <option value="more">{bi('加载下一批', 'Load next batch')}</option>}
-            </select>
-          )}
-          <button
-            type="button"
-            onClick={onFindPrev}
-            disabled={findLoading || findHits.length === 0}
-            title={bi('上一处 (Shift+Enter)', 'Previous match (Shift+Enter)')}
-            className="p-1 rounded hover:opacity-80 disabled:opacity-30 cursor-pointer"
-            style={{ color: 'var(--text-secondary)' }}
-          >
-            <ChevronUp className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onFindNext}
-            disabled={findLoading || findHits.length === 0}
-            title={bi('下一处 (Enter)', 'Next match (Enter)')}
-            className="p-1 rounded hover:opacity-80 disabled:opacity-30 cursor-pointer"
-            style={{ color: 'var(--text-secondary)' }}
-          >
-            <ChevronDown className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onCloseFind}
-            title={bi('关闭 (Esc)', 'Close (Esc)')}
-            className="p-1 rounded hover:opacity-80 cursor-pointer"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <PdfFindBar
+          findInputRef={findInputRef}
+          findQuery={findQuery}
+          onFindQueryChange={onFindQueryChange}
+          findHits={findHits}
+          activeFindIdx={activeFindIdx}
+          activeFindHit={activeFindHit}
+          hitsByPage={hitsByPage}
+          findLoading={findLoading}
+          findMore={findMore}
+          findFailed={findFailed}
+          onFindRetry={onFindRetry}
+          onFindPage={onFindPage}
+          onFindNext={onFindNext}
+          onFindPrev={onFindPrev}
+          onCloseFind={onCloseFind}
+        />
       )}
 
-      {/* Drag overlay for dropping real local PDFs directly */}
-      {dragOver && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-[2px]"
-          style={{ backgroundColor: 'rgba(34, 32, 30, 0.22)' }}
-        >
-          <div
-            className="px-8 py-6 rounded-2xl flex flex-col items-center gap-2.5 text-center"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              border: '2px dashed var(--accent)',
-              boxShadow: 'var(--modal-shadow)',
-            }}
-          >
-            <FileUp className="w-8 h-8" style={{ color: 'var(--accent)' }} />
-            <div className="text-sm font-semibold">松开鼠标即可立即导入并渲染该 PDF</div>
-            <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              自动匹配本地 AI/CS 术语库，直接支持光标悬停解释
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Snip mode banner */}
-      {snipMode && (
-        <div
-          className="animate-bubble fixed top-[62px] left-1/2 -translate-x-1/2 z-[45] px-3.5 py-1.5 rounded-full text-xs font-medium flex items-center gap-2"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            border: '1px solid var(--accent-border)',
-            color: 'var(--accent)',
-            boxShadow: 'var(--popover-shadow)',
-          }}
-        >
-          <Crop className="w-3.5 h-3.5" />
-          <span>
-            {bi(
-              '拖动鼠标框选公式或图表，松手即识别讲解 · 按 Esc 退出',
-              'Drag to snip an equation or chart · Release to analyze · Esc to exit',
-            )}
-          </span>
-          <button
-            onClick={onExitSnipMode}
-            className="p-0.5 rounded-full cursor-pointer hover:opacity-75"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+      {dragOver && <PdfDragDropOverlay />}
+      {snipMode && <PdfSnipModeBanner onExitSnipMode={onExitSnipMode} />}
 
       {/* Case 1: Real PDF */}
       {pdfSourceUrl ? (
@@ -1817,227 +1519,36 @@ export function PdfReaderCanvas({
               </div>
             )}
 
-            {/* Crosshair Snip Overlay (Real PDF) */}
             {snipMode && (
-              <div
+              <PdfSnipSelectionLayer
+                box={getSnipBox()}
                 onMouseDown={startSnipDrag}
                 onMouseMove={moveSnipDrag}
                 onMouseUp={(e) => finishSnipDrag(e, true)}
-                className="absolute inset-0 z-30 cursor-crosshair select-none"
-                style={{ backgroundColor: 'rgba(34, 32, 30, 0.08)' }}
-              >
-                {(() => {
-                  const box = getSnipBox()
-                  if (!box) return null
-                  return (
-                    <div
-                      className="absolute pointer-events-none"
-                      style={{
-                        left: box.left,
-                        top: box.top,
-                        width: box.width,
-                        height: box.height,
-                        border: '1.5px dashed var(--accent)',
-                        backgroundColor: 'var(--accent-soft)',
-                      }}
-                    />
-                  )
-                })()}
-              </div>
+              />
             )}
           </div>
         )
       ) : activeDemoPage ? (
-        /* Case 2: Built-in academic demo paper */
-        <article
-          ref={demoArticleRef}
-          data-pdf-page={currentPage}
-          data-demo-article="true"
-          className="w-[780px] max-w-none mx-auto shrink-0 rounded-[5px] px-9 sm:px-12 py-10 sm:py-12 select-text relative mb-6"
-          style={{
-            backgroundColor: 'var(--bg-paper)',
-            boxShadow: 'var(--paper-shadow)',
-            color: 'var(--text-primary)',
-            zoom: zoom / 100,
-          }}
-        >
-          {currentPage === 1 && (
-            <header
-              className="text-center pb-6 mb-7 space-y-2.5"
-              style={{ borderBottom: '1px solid var(--border-soft)' }}
-            >
-              <h1 className="font-editorial text-[21px] sm:text-[23px] font-semibold leading-[1.3] tracking-[-0.01em]">
-                {paper.title}
-              </h1>
-              <div
-                className="font-editorial text-[13px] leading-relaxed"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                {paper.authors.join('  ·  ')}
-              </div>
-              <div className="text-[11.5px] font-mono-code" style={{ color: 'var(--text-muted)' }}>
-                {paper.venue} · {paper.year}
-                {paper.arxivId ? ` · arXiv:${paper.arxivId}` : ''}
-              </div>
-            </header>
-          )}
-
-          {activeDemoPage && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-[13.5px] leading-[1.74] font-editorial">
-              <div className="space-y-5">
-                {activeDemoPage.leftCol.map((sec, sIdx) => (
-                  <section key={sIdx} className="space-y-2.5">
-                    <h2 className="font-ui text-[12.5px] font-semibold tracking-wide uppercase">
-                      {sec.heading}
-                    </h2>
-                    {sec.paragraphs.map((p, pIdx) => (
-                      <p key={pIdx} className="text-justify">
-                        {renderInteractiveText(p, `l-${sIdx}-${pIdx}`)}
-                      </p>
-                    ))}
-                    {sec.formula && <MathBlock latex={sec.formula} className="my-2" />}
-                  </section>
-                ))}
-              </div>
-
-              <div className="space-y-5">
-                {activeDemoPage.rightCol.map((sec, sIdx) => (
-                  <section key={sIdx} className="space-y-2.5">
-                    <h2 className="font-ui text-[12.5px] font-semibold tracking-wide uppercase">
-                      {sec.heading}
-                    </h2>
-                    {sec.paragraphs.map((p, pIdx) => (
-                      <p key={pIdx} className="text-justify">
-                        {renderInteractiveText(p, `r-${sIdx}-${pIdx}`)}
-                      </p>
-                    ))}
-                    {sec.formula && <MathBlock latex={sec.formula} className="my-2" />}
-                  </section>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <footer
-            className="mt-10 pt-3.5 flex items-center justify-between text-[11px]"
-            style={{
-              borderTop: '1px solid var(--border-soft)',
-              color: 'var(--text-muted)',
-            }}
-          >
-            <span>{activeDemoPage?.footerLeft ?? paper.venue}</span>
-            <span className="font-mono-code">
-              {currentPage} / {paper.pageCount}
-            </span>
-          </footer>
-
-          {snipMode && (
-            <div
-              onMouseDown={startSnipDrag}
-              onMouseMove={moveSnipDrag}
-              onMouseUp={(e) => finishSnipDrag(e, false)}
-              className="absolute inset-0 z-30 cursor-crosshair select-none rounded-[5px]"
-              style={{ backgroundColor: 'rgba(34, 32, 30, 0.08)' }}
-            >
-              {(() => {
-                const box = getSnipBox()
-                if (!box) return null
-                return (
-                  <div
-                    className="absolute pointer-events-none"
-                    style={{
-                      left: box.left,
-                      top: box.top,
-                      width: box.width,
-                      height: box.height,
-                      border: '1.5px dashed var(--accent)',
-                      backgroundColor: 'var(--accent-soft)',
-                    }}
-                  />
-                )
-              })()}
-            </div>
-          )}
-        </article>
+        <DemoPaperArticle
+          demoArticleRef={demoArticleRef}
+          paper={paper}
+          currentPage={currentPage}
+          zoom={zoom}
+          activeDemoPage={activeDemoPage}
+          renderInteractiveText={renderInteractiveText}
+          snipMode={snipMode}
+          snipBox={getSnipBox()}
+          onSnipMouseDown={startSnipDrag}
+          onSnipMouseMove={moveSnipDrag}
+          onSnipMouseUp={(e) => finishSnipDrag(e, false)}
+        />
       ) : (
-        /* Case 3: Metadata-only Zotero item without resolved PDF */
-        <article
-          className="w-full max-w-[780px] rounded-[5px] px-9 sm:px-12 py-10 sm:py-12 select-text space-y-6"
-          style={{
-            backgroundColor: 'var(--bg-paper)',
-            boxShadow: 'var(--paper-shadow)',
-            color: 'var(--text-primary)',
-          }}
-        >
-          <header className="space-y-2.5 pb-5" style={{ borderBottom: '1px solid var(--border-soft)' }}>
-            <div className="flex items-center gap-2 text-[11px] font-mono-code" style={{ color: 'var(--accent)' }}>
-              <span>ZOTERO ENTRY</span>
-              {paper.arxivId && <span>· arXiv:{paper.arxivId}</span>}
-              {paper.doi && <span>· DOI:{paper.doi}</span>}
-            </div>
-            <h1 className="font-editorial text-[21px] sm:text-[23px] font-semibold leading-[1.3]">
-              {paper.title}
-            </h1>
-            <div className="font-editorial text-[13px]" style={{ color: 'var(--text-secondary)' }}>
-              {paper.authors.length > 0 ? paper.authors.join(' · ') : '未知作者'}
-            </div>
-            <div className="text-[11.5px] font-mono-code" style={{ color: 'var(--text-muted)' }}>
-              {paper.venue} · {paper.year}
-            </div>
-          </header>
-
-          {paper.abstractText && (
-            <section className="space-y-2">
-              <h2 className="font-ui text-xs font-semibold tracking-wider uppercase" style={{ color: 'var(--text-muted)' }}>
-                摘要（支持术语悬停与划词翻译）
-              </h2>
-              <p className="font-editorial text-[14px] leading-[1.78] text-justify">
-                {renderInteractiveText(paper.abstractText, 'zot-abs')}
-              </p>
-            </section>
-          )}
-
-          <div
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              const file = e.dataTransfer.files?.[0]
-              if (file && file.type === 'application/pdf' && onAttachPdfToPaper) {
-                onAttachPdfToPaper(paper.id, file)
-              }
-            }}
-            className="p-6 rounded-xl text-center space-y-2"
-            style={{
-              backgroundColor: 'var(--bg-canvas)',
-              border: '1.5px dashed var(--border-strong)',
-            }}
-          >
-            <FileUp className="w-7 h-7 mx-auto opacity-75" style={{ color: 'var(--accent)' }} />
-            <div className="text-sm font-medium">该 Zotero 条目暂未关联本地 PDF 附件</div>
-            <p className="text-xs m-0 leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-              可将对应 PDF 文件直接拖到此卡片上绑定阅读；或者在 Zotero 中下载附件后点击左侧刷新按钮重新同步。
-            </p>
-            {onAttachPdfToPaper && (
-              <label
-                className="inline-flex items-center gap-1.5 mt-2 px-3.5 py-1.5 rounded-lg text-xs font-medium text-white cursor-pointer"
-                style={{ backgroundColor: 'var(--accent)' }}
-              >
-                <FileUp className="w-3.5 h-3.5" />
-                <span>选择本地 PDF 绑定到本条目</span>
-                <input
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0]
-                    if (f) onAttachPdfToPaper(paper.id, f)
-                  }}
-                />
-              </label>
-            )}
-          </div>
-        </article>
+        <ZoteroMetadataArticle
+          paper={paper}
+          renderInteractiveText={renderInteractiveText}
+          onAttachPdfToPaper={onAttachPdfToPaper}
+        />
       )}
 
       {/* Transient bottom-left jump back pill (shown ONLY when jumpHistory is non-empty) */}

@@ -7,7 +7,7 @@
     "AI"
   ],
   "domain": "AI",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "languages": [
     "en",
     "zh-CN"
@@ -200,6 +200,114 @@
         {
           "title": "AIO 2026-07-22",
           "url": "https://w3id.org/aio/Clustering",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-logisticregression",
+      "termEn": "Logistic Regression",
+      "termZh": "逻辑回归",
+      "briefDef": "用逻辑函数把特征的线性组合映射为类别概率，常用于分类任务的统计模型。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/LogisticRegression",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-linearregression",
+      "termEn": "Linear Regression",
+      "termZh": "线性回归",
+      "briefDef": "假设目标值可由输入特征的线性组合表示，并据此拟合参数的一种回归方法。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/LinearRegression",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-knearestneighboralgorithm",
+      "termEn": "K-nearest Neighbor Algorithm",
+      "termZh": "K近邻算法",
+      "briefDef": "依据距离待测样本最近的若干个训练样本的类别或数值进行投票或平均的预测方法。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/KnearestNeighborAlgorithm",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-autoencodernetwork",
+      "termEn": "Auto Encoder Network",
+      "termZh": "自编码器网络",
+      "briefDef": "先压缩输入得到低维编码、再据此重建原始输入的无监督神经网络。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/AutoEncoderNetwork",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-longshorttermmemory",
+      "termEn": "Long Short Term Memory",
+      "termZh": "长短期记忆网络",
+      "briefDef": "通过输入门、遗忘门和输出门调节细胞状态，以学习长序列依赖的循环网络结构。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/LongShortTermMemory",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-ai-extra-residualneuralnetwork",
+      "termEn": "Residual Neural Network",
+      "termZh": "残差神经网络",
+      "briefDef": "在层间引入跳跃连接以学习残差映射，从而缓解深层网络训练困难的神经网络。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "AIO 2026-07-22",
+          "url": "https://w3id.org/aio/ResidualNeuralNetwork",
           "license": "CC-BY-4.0"
         }
       ]

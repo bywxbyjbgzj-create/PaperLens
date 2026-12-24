@@ -1,7 +1,6 @@
-import { createPaperFind, emptyFind } from './utils/paperFind'
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
-import { api, consumeSseStream } from './api/client'
+import { api, type BootstrapResponse } from './api/client'
 import { DeleteConfirmModal } from './components/DeleteConfirmModal'
 import { DuplicatesModal } from './components/DuplicatesModal'
 import { FormulaSnipPopover, type FormulaSnipState } from './components/FormulaSnipPopover'
@@ -9,7 +8,8 @@ import { GlossaryView } from './components/GlossaryView'
 import { ImportModal } from './components/ImportModal'
 import { LibraryView } from './components/LibraryView'
 import type { PendingMindmapAttach } from './components/mindmap/MindmapWorkbench'
-import { PdfReaderCanvas, type SnipCapturePayload } from './components/PdfReaderCanvas'
+import type { NoteFocusRequest } from './components/NotesWorkbench'
+import { PdfReaderCanvas } from './components/PdfReaderCanvas'
 import { ReaderLibrarySidebar } from './components/ReaderLibrarySidebar'
 import { ReaderToolbar } from './components/ReaderToolbar'
 import { ResizeHandle } from './components/ResizeHandle'
@@ -17,10 +17,56 @@ import { RulesModal } from './components/RulesModal'
 import { SelectionFloatMenu, type TextSelectionState } from './components/SelectionFloatMenu'
 import { SplitPdfPane } from './components/SplitPdfPane'
 import { SummaryPanel } from './components/SummaryPanel'
-import type { NoteFocusRequest } from './components/NotesWorkbench'
 import { TermBubbleCard } from './components/TermBubbleCard'
 import { TopBar } from './components/TopBar'
 import { XrefPreviewCard } from './components/XrefPreviewCard'
+import {
+  INITIAL_COLLECTIONS,
+  INITIAL_PAPERS,
+  INITIAL_PROVIDERS,
+  INITIAL_TASK_ROUTES,
+} from './data/mockData'
+import { SEED_TERMS } from './data/seedTerms'
+import { useNotesAndAnnotationsActions } from './hooks/useNotesAndAnnotationsActions'
+import {
+  usePaperLibraryActions,
+  type PendingDeleteDialogState,
+} from './hooks/usePaperLibraryActions'
+import { useProviderRoutingActions } from './hooks/useProviderRoutingActions'
+import {
+  useReaderInteractions,
+  type SplitRestoreSnapshot,
+} from './hooks/useReaderInteractions'
+import { useTermGlossaryActions } from './hooks/useTermGlossaryActions'
+import { useI18n } from './i18n'
+import type {
+  ActiveTermHover,
+  ActiveXrefHover,
+  Collection,
+  HoverTriggerMode,
+  IndexQueueStatus,
+  IngestPreferences,
+  MindmapTemplateId,
+  ModelProvider,
+  NavTab,
+  PageBookmark,
+  PageXref,
+  Paper,
+  PaperAnnotation,
+  PaperNotation,
+  ReadStatus,
+  ReaderViewMode,
+  SavedFilter,
+  StoredNote,
+  TaskRouteConfig,
+  TermEntry,
+  TermPack,
+  ThemeMode,
+  TocItem,
+  ZoteroConfig,
+  ZoteroProbeResult,
+} from './types'
+import { createPaperFind, emptyFind } from './utils/paperFind'
 
 const LiteratureMatrixModal = lazy(() =>
   import('./components/LiteratureMatrixModal').then((m) => ({
@@ -47,53 +93,6 @@ const MindmapWorkbench = lazy(() =>
     default: m.MindmapWorkbench,
   })),
 )
-import { isLocalProvider, useI18n } from './i18n'
-import { formatBibtex } from './utils/bibtex'
-import { getDescendantIds, getPaperCollectionIds } from './utils/collections'
-import { matchesShortcut } from './utils/shortcut'
-import { clampZoom, ZOOM_STEP } from './utils/zoom'
-import {
-  INITIAL_COLLECTIONS,
-  INITIAL_PAPERS,
-  INITIAL_PROVIDERS,
-  INITIAL_TASK_ROUTES,
-} from './data/mockData'
-import { SEED_TERMS } from './data/seedTerms'
-import type {
-  ActiveTermHover,
-  ActiveXrefHover,
-  AnnotationColor,
-  Collection,
-  CustomHeader,
-  FormulaNote,
-  HoverTriggerMode,
-  IndexQueueStatus,
-  IngestPreferences,
-  MindmapTemplateId,
-  ModelProvider,
-  NavTab,
-  NoteType,
-  PageBookmark,
-  PageXref,
-  Paper,
-  PaperAnnotation,
-  PaperNotation,
-  PaperUndoSnapshot,
-  ReadStatus,
-  ReaderViewMode,
-  SavedFilter,
-  SearchHit,
-  StoredNote,
-  TaskKey,
-  TaskRouteConfig,
-  TermEntry,
-  TermPack,
-  ThemeMode,
-  TocItem,
-  ZoteroConfig,
-  ZoteroProbeResult,
-} from './types'
-import { type BootstrapResponse } from './api/client'
 
 function loadStored<T>(key: string, fallback: T): T {
   try {
@@ -102,11 +101,6 @@ function loadStored<T>(key: string, fallback: T): T {
   } catch {
     return fallback
   }
-}
-
-function hasNativeTextSelection(): boolean {
-  const sel = window.getSelection()
-  return Boolean(sel && !sel.isCollapsed && sel.toString().trim().length > 0)
 }
 
 export default function App() {
@@ -134,14 +128,7 @@ export default function App() {
     autoSummaryOnImport: false,
     autoIndexOnImport: true,
   })
-  const [pendingDelete, setPendingDelete] = useState<{
-    title: string
-    description: string
-    warningNote?: string
-    confirmLabel: string
-    isPermanent: boolean
-    execute: () => Promise<void>
-  } | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<PendingDeleteDialogState | null>(null)
   const [rightPanelTab, setRightPanelTab] = useState<'summary' | 'notes' | 'formula'>('summary')
   const [viewMode, setViewMode] = useState<ReaderViewMode>(() =>
     loadStored('pl_view_mode', 'single'),
@@ -158,14 +145,7 @@ export default function App() {
   const [mindmapDrawerOpen, setMindmapDrawerOpen] = useState(false)
   const [pendingMindmapAttach, setPendingMindmapAttach] = useState<PendingMindmapAttach | null>(null)
   const [fitWidthZoom, setFitWidthZoom] = useState(100)
-  const splitRestoreRef = useRef<{
-    leftOpen: boolean
-    rightOpen: boolean
-    rightWidth: number
-    didCollapseLeft: boolean
-    didCollapseRight: boolean
-    didTightenRight: boolean
-  } | null>(null)
+  const splitRestoreRef = useRef<SplitRestoreSnapshot | null>(null)
 
   // Core state (hydrated from SQLite via /api/bootstrap on mount)
   const [collections, setCollections] = useState<Collection[]>(INITIAL_COLLECTIONS)
@@ -173,6 +153,7 @@ export default function App() {
   const [trashPapers, setTrashPapers] = useState<Paper[]>([])
   const [savedFilters, setSavedFilters] = useState<SavedFilter[]>([])
   const [terms, setTerms] = useState<TermEntry[]>(SEED_TERMS)
+  const [termsCount, setTermsCount] = useState<number>(SEED_TERMS.length)
   const [termPacks, setTermPacks] = useState<TermPack[]>([])
   const [termsVersion, setTermsVersion] = useState(0)
   const [providers, setProviders] = useState<ModelProvider[]>(INITIAL_PROVIDERS)
@@ -216,13 +197,12 @@ export default function App() {
   const [pushingZoteroPaperId, setPushingZoteroPaperId] = useState<string | null>(null)
   const [indexStatus, setIndexStatus] = useState<IndexQueueStatus | null>(null)
 
-  // Reader v1.3 state: TOC, Xrefs, Ctrl+F Find, Annotations, Notations & Jump History
+  // Reader state: TOC, Xrefs, Ctrl+F Find, Annotations, Notations & Jump History
   const [tocItems, setTocItems] = useState<TocItem[]>([])
   const [pageBookmarks, setPageBookmarks] = useState<PageBookmark[]>([])
   const [annotations, setAnnotations] = useState<PaperAnnotation[]>([])
   const [annotationsLoading, setAnnotationsLoading] = useState(false)
   const [flashedAnnotationId, setFlashedAnnotationId] = useState<string | null>(null)
-  // Unified notes workbench: persisted term / translation notes of the active paper
   const [storedNotes, setStoredNotes] = useState<StoredNote[]>([])
   const [notesLoading, setNotesLoading] = useState(false)
   const [notesError, setNotesError] = useState<string | null>(null)
@@ -246,26 +226,11 @@ export default function App() {
     onAction?: () => void
   } | null>(null)
 
-  const hoverShowTimer = useRef<number | null>(null)
-  const hoverHideTimer = useRef<number | null>(null)
-  const xrefShowTimerRef = useRef<number | null>(null)
-  const xrefHideTimerRef = useRef<number | null>(null)
-  const isHoveringXrefCardRef = useRef(false)
   const xrefRequestedPagesRef = useRef<Set<number>>(new Set())
   const toastTimer = useRef<number | null>(null)
-  const snipAbortRef = useRef<AbortController | null>(null)
-  const providerSaveTimers = useRef<Record<string, number>>({})
   const hydratedPaperIdsRef = useRef<Set<string>>(new Set())
   const didAutoSyncRef = useRef(false)
-  const lastArrowTurnRef = useRef<number>(0)
-  const lastZoomKeyRef = useRef<number>(0)
-  const selectionActiveRef = useRef(false)
-  selectionActiveRef.current = Boolean(selectionState)
-  const isHoveringCardRef = useRef(false)
-  const pinnedHoverRef = useRef(false)
-  pinnedHoverRef.current = pinnedHover
-  const snipPinnedRef = useRef(false)
-  snipPinnedRef.current = snipPinned
+  const findPageChange = useRef<(page: number) => void>(() => {})
 
   const activePaper: Paper | undefined = papers.find((p) => p.id === activePaperId) ?? papers[0]
   const currentPaperRef = useRef(activePaper?.id)
@@ -296,6 +261,9 @@ export default function App() {
         )
       }
       if (data.terms.length > 0) setTerms(data.terms)
+      else if (data.termsMode === 'summary') setTerms([])
+      if (typeof data.termsCount === 'number') setTermsCount(data.termsCount)
+      else if (data.terms.length > 0) setTermsCount(data.terms.length)
       setTermPacks(data.termPacks ?? [])
       setTermsVersion((v) => v + 1)
       if (data.providers.length > 0) setProviders(data.providers)
@@ -429,10 +397,7 @@ export default function App() {
   }, [viewMode])
 
   useEffect(() => {
-    localStorage.setItem(
-      'pl_single_page_wheel_flip',
-      JSON.stringify(singlePageWheelFlip),
-    )
+    localStorage.setItem('pl_single_page_wheel_flip', JSON.stringify(singlePageWheelFlip))
   }, [singlePageWheelFlip])
 
   useEffect(() => {
@@ -443,7 +408,7 @@ export default function App() {
     localStorage.setItem('pl_mindmap_width', JSON.stringify(mindmapWidth))
   }, [mindmapWidth])
 
-  // Background index queue status polling (only active while indexing work remains)
+  // Background index queue status polling
   useEffect(() => {
     const active = Boolean(indexStatus && (indexStatus.running || indexStatus.pending > 0))
     if (!active) return
@@ -487,7 +452,11 @@ export default function App() {
             void api
               .bootstrap()
               .then((boot) => {
-                if (!cancelled && boot.terms.length > 0) setTerms(boot.terms)
+                if (!cancelled) {
+                  if (boot.terms.length > 0) setTerms(boot.terms)
+                  if (typeof boot.termsCount === 'number') setTermsCount(boot.termsCount)
+                  setTermsVersion((v) => v + 1)
+                }
               })
               .catch(() => {})
           }
@@ -505,7 +474,7 @@ export default function App() {
     activePaper?.summary?.modelUsed,
   ])
 
-  // Lazy-load TOC, annotations & zero-AI mathematical notations when switching activePaper
+  // Lazy-load TOC, bookmarks, annotations & notations when switching activePaper
   useEffect(() => {
     const pid = activePaper?.id
     setJumpHistory([])
@@ -573,9 +542,7 @@ export default function App() {
     }
   }, [activePaper?.id])
 
-  // Load persisted learner notes (term explanations / translations) for the active paper,
-  // independently of the legacy annotations & notations requests so one failure cannot
-  // blank the whole notes workbench.
+  // Load persisted learner notes for the active paper
   useEffect(() => {
     const pid = activePaper?.id
     if (!pid) return
@@ -599,7 +566,6 @@ export default function App() {
     }
   }, [activePaper?.id, notesReloadNonce])
 
-  const findPageChange = useRef<(page: number) => void>(() => {})
   const searchTerm = findQuery.trim()
   useEffect(() => {
     const pid = activePaper?.id
@@ -621,9 +587,11 @@ export default function App() {
           return
         }
         firstJump = false
-        setPapers((prev) => prev.map((p) =>
-          p.id === pid && p.lastReadPage !== hit.pageNum ? { ...p, lastReadPage: hit.pageNum } : p,
-        ))
+        setPapers((prev) =>
+          prev.map((p) =>
+            p.id === pid && p.lastReadPage !== hit.pageNum ? { ...p, lastReadPage: hit.pageNum } : p,
+          ),
+        )
       },
     )
     findSession.current = session
@@ -634,166 +602,6 @@ export default function App() {
       window.clearTimeout(timer)
     }
   }, [findOpen, searchTerm, activePaper?.id])
-
-  const clearHoverTimers = useCallback(() => {
-    if (hoverShowTimer.current) {
-      window.clearTimeout(hoverShowTimer.current)
-      hoverShowTimer.current = null
-    }
-    if (hoverHideTimer.current) {
-      window.clearTimeout(hoverHideTimer.current)
-      hoverHideTimer.current = null
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!activeHover) isHoveringCardRef.current = false
-  }, [activeHover])
-
-  const handleSelectionChange = useCallback(
-    (sel: TextSelectionState | null) => {
-      selectionActiveRef.current = Boolean(sel)
-      setSelectionState(sel)
-      if (sel) {
-        clearHoverTimers()
-        setActiveHover(null)
-        setPinnedHover(false)
-      }
-    },
-    [clearHoverTimers],
-  )
-
-  const handleCancelPendingHover = useCallback(() => {
-    clearHoverTimers()
-    setActiveHover((curr) => (pinnedHover ? curr : null))
-  }, [clearHoverTimers, pinnedHover])
-
-  const handlePageChange = useCallback(
-    (page: number) => {
-      if (!activePaper) return
-      const maxPage = Math.max(1, activePaper.pageCount)
-      const clamped = Math.min(maxPage, Math.max(1, page))
-      if (clamped === activePaper.lastReadPage) return
-      setPapers((prev) =>
-        prev.map((p) => (p.id === activePaper.id ? { ...p, lastReadPage: clamped } : p)),
-      )
-      setActiveHover(null)
-      setPinnedHover(false)
-      handleSelectionChange(null)
-      void api.patchPaper(activePaper.id, { lastReadPage: clamped }).catch(() => {})
-    },
-    [activePaper, handleSelectionChange],
-  )
-
-  useEffect(() => {
-    findPageChange.current = handlePageChange
-  }, [handlePageChange])
-
-  const handleZoomChange = useCallback(
-    (next: number) => {
-      const clamped = clampZoom(next)
-      if (clamped === zoom) return
-      setZoom(clamped)
-      setActiveHover(null)
-      setPinnedHover(false)
-      handleSelectionChange(null)
-    },
-    [zoom, handleSelectionChange],
-  )
-
-  const handleToggleSplit = useCallback(() => {
-    if (!splitOpen) {
-      if (mindmapMode === 'split') {
-        setMindmapMode('closed')
-      }
-      if (!splitRestoreRef.current) {
-        const snap = {
-          leftOpen,
-          rightOpen,
-          rightWidth,
-          didCollapseLeft: leftOpen,
-          didCollapseRight: false,
-          didTightenRight: false,
-        }
-        if (leftOpen) setLeftOpen(false)
-        const targetSplitW = Math.max(
-          300,
-          Math.min(splitWidth, Math.floor(window.innerWidth * 0.4)),
-        )
-        if (targetSplitW !== splitWidth) setSplitWidth(targetSplitW)
-        if (rightOpen && window.innerWidth - targetSplitW - rightWidth < 500) {
-          const tightened = Math.max(250, Math.min(rightWidth, 288))
-          if (tightened < rightWidth) {
-            snap.didTightenRight = true
-            setRightWidth(tightened)
-          }
-        }
-        splitRestoreRef.current = snap
-      }
-      setSplitOpen(true)
-      return
-    }
-
-    const snap = splitRestoreRef.current
-    splitRestoreRef.current = null
-    setSplitOpen(false)
-    if (snap) {
-      if (snap.didCollapseLeft) setLeftOpen(snap.leftOpen)
-      if (snap.didCollapseRight) setRightOpen(snap.rightOpen)
-      if (snap.didTightenRight) setRightWidth(snap.rightWidth)
-    }
-  }, [splitOpen, mindmapMode, leftOpen, rightOpen, rightWidth, splitWidth])
-
-  const handleSetMindmapMode = useCallback(
-    (nextMode: 'closed' | 'split' | 'modal') => {
-      if (nextMode === 'split') {
-        if (splitOpen) setSplitOpen(false)
-        if (!splitRestoreRef.current) {
-          const snap = {
-            leftOpen,
-            rightOpen,
-            rightWidth,
-            didCollapseLeft: leftOpen,
-            didCollapseRight: false,
-            didTightenRight: false,
-          }
-          if (leftOpen) setLeftOpen(false)
-          const effectiveMapW = Math.max(
-            360,
-            Math.min(mindmapWidth, Math.floor(window.innerWidth * 0.45)),
-          )
-          if (rightOpen && window.innerWidth < 1660) {
-            snap.didCollapseRight = true
-            setRightOpen(false)
-          } else if (rightOpen && window.innerWidth - effectiveMapW - rightWidth < 560) {
-            const tightened = Math.max(250, Math.min(rightWidth, 288))
-            if (tightened < rightWidth) {
-              snap.didTightenRight = true
-              setRightWidth(tightened)
-            }
-          }
-          splitRestoreRef.current = snap
-        }
-        setMindmapMode('split')
-        return
-      }
-
-      if (mindmapMode === 'split' && !splitOpen) {
-        const snap = splitRestoreRef.current
-        splitRestoreRef.current = null
-        if (snap) {
-          if (snap.didCollapseLeft) setLeftOpen(snap.leftOpen)
-          if (snap.didCollapseRight) setRightOpen(snap.rightOpen)
-          if (snap.didTightenRight) setRightWidth(snap.rightWidth)
-        }
-      }
-      if (nextMode === 'closed') {
-        setMindmapDrawerOpen(false)
-      }
-      setMindmapMode(nextMode)
-    },
-    [leftOpen, mindmapMode, mindmapWidth, rightOpen, rightWidth, splitOpen],
-  )
 
   const anyModalOpen =
     settingsOpen ||
@@ -806,1629 +614,228 @@ export default function App() {
     mindmapMode === 'modal' ||
     Boolean(pendingDelete)
 
-  useEffect(() => {
-    if (!anyModalOpen && activeTab === 'reader') return
-    clearHoverTimers()
-    if (xrefShowTimerRef.current) {
-      window.clearTimeout(xrefShowTimerRef.current)
-      xrefShowTimerRef.current = null
-    }
-    if (xrefHideTimerRef.current) {
-      window.clearTimeout(xrefHideTimerRef.current)
-      xrefHideTimerRef.current = null
-    }
-    setSnipMode(false)
-    setActiveHover(null)
-    setPinnedHover(false)
-    setXrefHover(null)
-    handleSelectionChange(null)
-    if (anyModalOpen) {
-      window.getSelection()?.removeAllRanges()
-      if (!snipPinnedRef.current) {
-        snipAbortRef.current?.abort()
-        setSnipState(null)
-      }
-    }
-  }, [anyModalOpen, activeTab, clearHoverTimers, handleSelectionChange])
-
-  // 切到另一篇论文时，丢掉所有绑定在旧论文上的浮层（公式精读、划词菜单、悬停卡片、交叉引用预览），
-  // 并中止仍在流式生成的公式请求，避免迟到的「保存到笔记」落到新论文里。
-  useEffect(() => {
-    snipAbortRef.current?.abort()
-    snipAbortRef.current = null
-    setSnipState(null)
-    setSnipPinned(false)
-    setSnipMode(false)
-    setActiveHover(null)
-    setPinnedHover(false)
-    setXrefHover(null)
-    clearHoverTimers()
-    if (xrefShowTimerRef.current) {
-      window.clearTimeout(xrefShowTimerRef.current)
-      xrefShowTimerRef.current = null
-    }
-    if (xrefHideTimerRef.current) {
-      window.clearTimeout(xrefHideTimerRef.current)
-      xrefHideTimerRef.current = null
-    }
-    handleSelectionChange(null)
-  }, [activePaper?.id, clearHoverTimers, handleSelectionChange])
-
-  // Dismiss popovers on background click or Escape key + global customizable snip shortcut, arrow page nav & zoom
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSnipMode(false)
-        setActiveHover(null)
-        setPinnedHover(false)
-        setXrefHover(null)
-        setFindOpen(false)
-        handleSelectionChange(null)
-        const target = e.target as HTMLElement | null
-        const isEditable = Boolean(
-          target &&
-            (target.tagName === 'INPUT' ||
-              target.tagName === 'TEXTAREA' ||
-              target.tagName === 'SELECT' ||
-              target.isContentEditable),
-        )
-        if (!isEditable) {
-          window.getSelection()?.removeAllRanges()
-        }
-        setSnipState(null)
-        setSnipPinned(false)
-        return
-      }
-
-      if (
-        activeTab === 'reader' &&
-        !anyModalOpen &&
-        !e.isComposing &&
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        e.key.toLowerCase() === 'f'
-      ) {
-        e.preventDefault()
-        setFindOpen(true)
-        // The open effect won't run again if focus moved back to the PDF.
-        const input = document.querySelector<HTMLInputElement>('[data-find-bar] input')
-        input?.focus({ preventScroll: true })
-        input?.select()
-        return
-      }
-
-      if (
-        activeTab === 'reader' &&
-        !importOpen &&
-        !settingsOpen &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        e.altKey &&
-        e.key === 'ArrowLeft'
-      ) {
-        e.preventDefault()
-        jumpBackRef.current()
-        return
-      }
-
-      if (activeTab === 'reader' && !importOpen && !settingsOpen && matchesShortcut(e, snipShortcut)) {
-        e.preventDefault()
-        if (e.repeat) return
-        setActiveHover(null)
-        handleSelectionChange(null)
-        setSnipMode((v) => !v)
-        return
-      }
-
-      if (
-        activeTab === 'reader' &&
-        !importOpen &&
-        !settingsOpen &&
-        !e.isComposing &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        !e.shiftKey &&
-        (e.key === 'ArrowLeft' ||
-          e.key === 'ArrowRight' ||
-          e.key === 'PageUp' ||
-          e.key === 'PageDown')
-      ) {
-        const target = e.target as HTMLElement | null
-        if (
-          target &&
-          (target.tagName === 'INPUT' ||
-            target.tagName === 'TEXTAREA' ||
-            target.tagName === 'SELECT' ||
-            target.isContentEditable)
-        ) {
-          return
-        }
-        e.preventDefault()
-        const now = Date.now()
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-          if (e.repeat && now - lastArrowTurnRef.current < 220) return
-          lastArrowTurnRef.current = now
-          if (!activePaper) return
-          const delta = e.key === 'ArrowRight' ? 1 : -1
-          setJumpTargetNy(null)
-          setJumpNonce((n) => n + 1)
-          handlePageChange(activePaper.lastReadPage + delta)
-          return
-        }
-        if (e.repeat && now - lastZoomKeyRef.current < 180) return
-        lastZoomKeyRef.current = now
-        const delta = e.key === 'PageUp' ? ZOOM_STEP : -ZOOM_STEP
-        handleZoomChange(zoom + delta)
-      }
-    }
-    const onClick = () => {
-      if (pinnedHover || triggerMode === 'click') {
-        setActiveHover(null)
-        setPinnedHover(false)
-      }
-      setXrefHover(null)
-      if (!snipPinned) {
-        setSnipState((curr) => (curr && !curr.loading ? null : curr))
-      }
-      if (!hasNativeTextSelection()) {
-        handleSelectionChange(null)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('click', onClick)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      window.removeEventListener('click', onClick)
-    }
-  }, [
-    pinnedHover,
-    triggerMode,
+  const {
+    handleSelectionChange,
+    handleCancelPendingHover,
+    handlePageChange,
+    handleZoomChange,
+    handleToggleSplit,
+    handleSetMindmapMode,
+    handleTermHoverStart,
+    handleTermHoverEnd,
+    handleCardMouseEnter,
+    handleCardMouseLeave,
+    handleTermClick,
+    handleXrefHoverStart,
+    handleXrefHoverEnd,
+    handleXrefCardMouseEnter,
+    handleXrefCardMouseLeave,
+    handleOpenMatchedXrefPaper,
+    handleEnsurePageXrefs,
+    jumpToPageWithHistory,
+    handleJumpBack,
+    handleOpenPaperAtPage,
+    handleSnipComplete,
+    handleCloseSnip,
+  } = useReaderInteractions({
     activeTab,
+    setActiveTab,
+    activePaper,
+    papers,
+    setPapers,
+    setActivePaperId,
+    zoom,
+    setZoom,
+    leftOpen,
+    setLeftOpen,
+    rightOpen,
+    setRightOpen,
+    rightWidth,
+    setRightWidth,
+    splitOpen,
+    setSplitOpen,
+    splitWidth,
+    setSplitWidth,
+    mindmapMode,
+    setMindmapMode,
+    mindmapWidth,
+    setMindmapDrawerOpen,
+    splitRestoreRef,
+    triggerMode,
+    snipShortcut,
+    snipMode,
+    setSnipMode,
+    snipState,
+    setSnipState,
+    snipPinned,
+    setSnipPinned,
+    activeHover,
+    setActiveHover,
+    pinnedHover,
+    setPinnedHover,
+    selectionState,
+    setSelectionState,
+    xrefHover,
+    setXrefHover,
+    setXrefsByPage,
+    xrefRequestedPagesRef,
+    jumpHistory,
+    setJumpHistory,
+    setJumpNonce,
+    setJumpTargetNy,
+    setFindOpen,
+    findPageChange,
     anyModalOpen,
     importOpen,
     settingsOpen,
-    snipShortcut,
-    snipPinned,
+    setMatrixState,
+    showToast,
+  })
+
+  const {
+    handleCreateAnnotation,
+    handleUpdateAnnotation,
+    handleDeleteAnnotation,
+    handleJumpToAnnotation,
+    handleUpdateStoredNote,
+    handleDeleteStoredNote,
+    handleStoredNoteSaved,
+    handleViewStoredNote,
+    handleFormulaNoteSaved,
+    handleViewFormulaNote,
+    handleDeleteFormulaNote,
+    handleNotationCreated,
+    handleOpenMatchedNote,
+    handleRetryNotes,
+    handleRefreshNotations,
+    handleCreateNotation,
+    handleUpdateNotation,
+    handleDeleteNotation,
+  } = useNotesAndAnnotationsActions({
     activePaper,
-    handlePageChange,
-    zoom,
-    handleZoomChange,
-    handleSelectionChange,
-  ])
-
-  const handleTermHoverStart = (hover: ActiveTermHover, immediate = false) => {
-    clearHoverTimers()
-    if (xrefShowTimerRef.current) {
-      window.clearTimeout(xrefShowTimerRef.current)
-      xrefShowTimerRef.current = null
-    }
-    if (!isHoveringXrefCardRef.current) {
-      setXrefHover(null)
-    }
-    if (
-      pinnedHoverRef.current ||
-      isHoveringCardRef.current ||
-      selectionActiveRef.current ||
-      hasNativeTextSelection()
-    ) {
-      return
-    }
-    if (immediate) {
-      setActiveHover(hover)
-    } else {
-      hoverShowTimer.current = window.setTimeout(() => {
-        hoverShowTimer.current = null
-        if (
-          pinnedHoverRef.current ||
-          isHoveringCardRef.current ||
-          selectionActiveRef.current ||
-          hasNativeTextSelection()
-        ) {
-          return
-        }
-        setActiveHover(hover)
-      }, 260)
-    }
-  }
-
-  const handleTermHoverEnd = () => {
-    if (hoverShowTimer.current) {
-      window.clearTimeout(hoverShowTimer.current)
-      hoverShowTimer.current = null
-    }
-    if (hoverHideTimer.current) {
-      window.clearTimeout(hoverHideTimer.current)
-      hoverHideTimer.current = null
-    }
-    if (pinnedHoverRef.current || isHoveringCardRef.current) return
-    hoverHideTimer.current = window.setTimeout(() => {
-      hoverHideTimer.current = null
-      if (pinnedHoverRef.current || isHoveringCardRef.current) return
-      setActiveHover(null)
-    }, 340)
-  }
-
-  const handleCardMouseEnter = () => {
-    isHoveringCardRef.current = true
-    clearHoverTimers()
-  }
-
-  const handleCardMouseLeave = () => {
-    isHoveringCardRef.current = false
-    handleTermHoverEnd()
-  }
-
-  const handleTermClick = (hover: ActiveTermHover) => {
-    clearHoverTimers()
-    handleSelectionChange(null)
-    setActiveHover(hover)
-    if (triggerMode === 'click') {
-      setPinnedHover(true)
-    }
-  }
-
-  const clearXrefTimers = useCallback(() => {
-    if (xrefShowTimerRef.current) {
-      window.clearTimeout(xrefShowTimerRef.current)
-      xrefShowTimerRef.current = null
-    }
-    if (xrefHideTimerRef.current) {
-      window.clearTimeout(xrefHideTimerRef.current)
-      xrefHideTimerRef.current = null
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!xrefHover) isHoveringXrefCardRef.current = false
-  }, [xrefHover])
-
-  const handleXrefHoverStart = useCallback(
-    (hover: ActiveXrefHover) => {
-      clearXrefTimers()
-      if (selectionActiveRef.current || hasNativeTextSelection()) return
-      clearHoverTimers()
-      if (!pinnedHoverRef.current) {
-        setActiveHover(null)
-      }
-      if (xrefHover?.xref.id === hover.xref.id) return
-      xrefShowTimerRef.current = window.setTimeout(
-        () => {
-          xrefShowTimerRef.current = null
-          if (selectionActiveRef.current || hasNativeTextSelection()) return
-          setXrefHover(hover)
-        },
-        xrefHover ? 60 : 140,
-      )
-    },
-    [clearHoverTimers, clearXrefTimers, xrefHover],
-  )
-
-  const handleXrefHoverEnd = useCallback(() => {
-    clearXrefTimers()
-    if (isHoveringXrefCardRef.current) return
-    xrefHideTimerRef.current = window.setTimeout(() => {
-      xrefHideTimerRef.current = null
-      if (isHoveringXrefCardRef.current) return
-      setXrefHover(null)
-    }, 320)
-  }, [clearXrefTimers])
-
-  const handleEnsurePageXrefs = useCallback(
-    (pageNum: number) => {
-      const pid = activePaper?.id
-      if (!pid || xrefRequestedPagesRef.current.has(pageNum)) return
-      xrefRequestedPagesRef.current.add(pageNum)
-      api
-        .getPaperXrefs(pid, pageNum)
-        .then((res) => {
-          setXrefsByPage((prev) => ({ ...prev, [pageNum]: res.items ?? [] }))
-        })
-        .catch(() => {
-          xrefRequestedPagesRef.current.delete(pageNum)
-        })
-    },
-    [activePaper?.id],
-  )
-
-  const jumpToPageWithHistory = useCallback(
-    (targetPage: number, targetNy: number | null = null) => {
-      if (!activePaper) return
-      const maxP = Math.max(1, activePaper.pageCount || 1)
-      const clamped = Math.max(1, Math.min(maxP, targetPage))
-      const curPage = activePaper.lastReadPage || 1
-      if (clamped !== curPage) {
-        setJumpHistory((prev) => [...prev.slice(-19), curPage])
-      }
-      setJumpTargetNy(targetNy)
-      setJumpNonce((n) => n + 1)
-      handlePageChange(clamped)
-    },
-    [activePaper, handlePageChange],
-  )
-
-  const handleJumpBack = useCallback(() => {
-    if (!activePaper || jumpHistory.length === 0) return
-    const prevPage = jumpHistory[jumpHistory.length - 1]
-    setJumpHistory((prev) => prev.slice(0, -1))
-    setJumpTargetNy(null)
-    setJumpNonce((n) => n + 1)
-    handlePageChange(prevPage)
-  }, [activePaper, jumpHistory, handlePageChange])
-
-  const jumpBackRef = useRef(handleJumpBack)
-  jumpBackRef.current = handleJumpBack
-
-  const handleOpenPaperAtPage = useCallback(
-    (paperId: string, pageNum: number) => {
-      const targetPaper = papers.find((p) => p.id === paperId)
-      const maxP = Math.max(1, targetPaper?.pageCount || pageNum || 1)
-      const clampedPage = Math.max(1, Math.min(maxP, pageNum))
-      setMatrixState((s) => ({ ...s, open: false }))
-      setActiveHover(null)
-      setPinnedHover(false)
-      setSelectionState(null)
-      setXrefHover(null)
-      setActivePaperId(paperId)
-      setPapers((prev) =>
-        prev.map((p) => (p.id === paperId ? { ...p, lastReadPage: clampedPage } : p)),
-      )
-      setJumpTargetNy(null)
-      setJumpNonce((n) => n + 1)
-      setActiveTab('reader')
-      void api.patchPaper(paperId, { lastReadPage: clampedPage }).catch(() => {})
-      showToast(`已定位至第 ${clampedPage} 页`)
-    },
-    [papers, showToast],
-  )
-
-  const handleCreateAnnotation = useCallback(
-    async (payload: {
-      pageNum: number
-      color: AnnotationColor
-      quote: string
-      note: string
-      rects: [number, number, number, number][]
-    }) => {
-      if (!activePaper) return
-      try {
-        const result = await api.setPaperHighlight(activePaper.id, payload)
-        if (currentPaperRef.current !== activePaper.id) return
-        setAnnotations(result.items)
-        setFlashedAnnotationId(result.id)
-        window.setTimeout(() => setFlashedAnnotationId(null), 1400)
-        window.getSelection()?.removeAllRanges()
-        showToast(payload.color === 'none' ? bi('已取消高亮', 'Highlight removed')
-          : payload.note ? bi('已保存高亮与批注', 'Annotation saved') : bi('已更新高亮', 'Highlight updated'))
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : '保存高亮批注失败')
-        throw err
-      }
-    },
-    [activePaper, bi, showToast],
-  )
-
-  const handleUpdateAnnotation = useCallback(
-    async (annId: string, patch: { color?: AnnotationColor; note?: string }) => {
-      if (!activePaper) return
-      try {
-        const updated = await api.updatePaperAnnotation(activePaper.id, annId, patch)
-        setAnnotations((prev) => prev.map((a) => (a.id === annId ? updated : a)))
-        showToast('已更新批注')
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : '更新批注失败')
-        throw err
-      }
-    },
-    [activePaper, showToast],
-  )
-
-  const handleDeleteAnnotation = useCallback(
-    async (annId: string) => {
-      if (!activePaper) return
-      try {
-        await api.deletePaperAnnotation(activePaper.id, annId)
-        setAnnotations((prev) => prev.filter((a) => a.id !== annId))
-        showToast('已删除高亮批注')
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : '删除高亮批注失败')
-        throw err
-      }
-    },
-    [activePaper, showToast],
-  )
-
-  const handleJumpToAnnotation = useCallback(
-    (ann: PaperAnnotation) => {
-      jumpToPageWithHistory(ann.pageNum, (ann.anchorRects ?? ann.rects)[0]?.[1] ?? null)
-      setFlashedAnnotationId(ann.id)
-      window.setTimeout(() => setFlashedAnnotationId(null), 1500)
-    },
-    [jumpToPageWithHistory],
-  )
-
-  // ---- Unified notes workbench handlers (term / translation notes) ----
-  const handleUpdateStoredNote = useCallback(
-    async (noteId: string, patch: { content?: string; sourceLabel?: string; question?: string }) => {
-      if (!activePaper) throw new Error('未选择论文')
-      try {
-        const updated = await api.updatePaperNote(activePaper.id, noteId, patch)
-        setStoredNotes((prev) => prev.map((n) => (n.id === noteId ? updated : n)))
-        showToast(bi('已更新笔记', 'Note updated'))
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : '更新笔记失败')
-        throw err
-      }
-    },
-    [activePaper, showToast, bi],
-  )
-
-  const handleDeleteStoredNote = useCallback(
-    async (noteId: string) => {
-      if (!activePaper) throw new Error('未选择论文')
-      try {
-        await api.deletePaperNote(activePaper.id, noteId)
-        setStoredNotes((prev) => prev.filter((n) => n.id !== noteId))
-        showToast(bi('已删除该条笔记', 'Note deleted'))
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : '删除笔记失败')
-        throw err
-      }
-    },
-    [activePaper, showToast, bi],
-  )
-
-  const handleStoredNoteSaved = useCallback((note: StoredNote) => {
-    if (!note || !note.id) return
-    setStoredNotes((prev) => {
-      const idx = prev.findIndex((n) => n.id === note.id)
-      if (idx >= 0) {
-        const next = prev.slice()
-        next[idx] = note
-        return next
-      }
-      return [...prev, note]
-    })
-    setNotesError(null)
-  }, [])
-
-  const handleViewStoredNote = useCallback(
-    (note: StoredNote) => {
-      if (!note?.id) return
-      const targetPaperId = note.paperId || activePaper?.id || ''
-      setRightOpen(true)
-      setRightPanelTab('notes')
-      setNoteFocusRequest({
-        seq: Date.now(),
-        paperId: targetPaperId,
-        noteType: note.kind,
-        noteId: note.id,
-      })
-    },
-    [activePaper?.id],
-  )
-
-  const handleFormulaNoteSaved = useCallback((note: FormulaNote) => {
-    if (!note || !note.id) return
-    setPapers((prev) =>
-      prev.map((p) => {
-        if (p.id !== note.paperId) return p
-        const list = p.formulaNotes ?? []
-        const idx = list.findIndex((n) => n.id === note.id)
-        const nextList =
-          idx >= 0 ? list.map((n) => (n.id === note.id ? note : n)) : [note, ...list]
-        return { ...p, formulaNotes: nextList }
-      }),
-    )
-    setNotesError(null)
-  }, [])
-
-  const handleViewFormulaNote = useCallback(
-    (note: FormulaNote) => {
-      if (!note?.id) return
-      const targetPaperId = note.paperId || activePaper?.id || ''
-      setRightOpen(true)
-      setRightPanelTab('formula')
-      setNoteFocusRequest({
-        seq: Date.now(),
-        paperId: targetPaperId,
-        noteType: 'formula',
-        noteId: note.id,
-      })
-    },
-    [activePaper?.id],
-  )
-
-  const handleNotationCreated = useCallback((notation: PaperNotation) => {
-    if (!notation || !notation.id) return
-    setNotations((prev) => (prev.some((n) => n.id === notation.id) ? prev : [...prev, notation]))
-  }, [])
-
-  const handleOpenMatchedNote = useCallback(
-    (hit: SearchHit) => {
-      const target = papers.find((p) => p.id === hit.paperId)
-      if (!target) {
-        showToast(bi('目标笔记所在论文已删除或不可用', 'The paper containing this note is no longer available'))
-        return
-      }
-      const m = hit.matchedNotes?.[0]
-      if (!m) {
-        showToast(bi('这篇论文只有正文命中，没有可直接定位的笔记', 'Text match only — no locatable note'))
-        return
-      }
-      const k = String(m.noteType ?? m.kind ?? 'term')
-      const noteType: NoteType = k === 'formula' || k === 'translation' || k === 'annotation' || k === 'term' ? k : 'term'
-      if (hit.paperId !== activePaper?.id) {
-        // Clear stale note data immediately so the workbench focus waiter cannot
-        // match against the previous paper while the new paper is loading.
-        setAnnotations([])
-        setStoredNotes([])
-        setNotesError(null)
-        setNotesLoading(true)
-      }
-      setActivePaperId(hit.paperId)
-      setActiveTab('reader')
-      setRightOpen(true)
-      setRightPanelTab(noteType === 'formula' ? 'formula' : 'notes')
-      setNoteFocusRequest({ seq: Date.now(), paperId: hit.paperId, noteType, noteId: m.noteId })
-    },
-    [papers, activePaper?.id, showToast, bi],
-  )
-
-  const handleRetryNotes = useCallback(() => {
-    setNotesReloadNonce((n) => n + 1)
-  }, [])
-
-  const handleRefreshNotations = useCallback(async () => {
-    if (!activePaper) return
-    try {
-      const res = await api.refreshPaperNotations(activePaper.id)
-      setNotations(res.items ?? [])
-      showToast(`已从原文定义句提取 ${res.items?.length ?? 0} 个数学符号`)
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '提取符号失败')
-    }
-  }, [activePaper, showToast])
-
-  const handleCreateNotation = useCallback(
-    async (payload: {
-      symbol: string
-      definition: string
-      pageNum: number
-      sourceSentence?: string
-    }) => {
-      if (!activePaper) return
-      try {
-        const created = await api.createPaperNotation(activePaper.id, payload)
-        setNotations((prev) => [...prev, created])
-        showToast(`已添加符号 ${created.symbol}`)
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : '添加符号失败')
-      }
-    },
-    [activePaper, showToast],
-  )
-
-  const handleUpdateNotation = useCallback(
-    async (
-      notId: string,
-      patch: Partial<Pick<PaperNotation, 'symbol' | 'definition' | 'pageNum' | 'sourceSentence'>>,
-    ) => {
-      if (!activePaper) return
-      try {
-        const updated = await api.updatePaperNotation(activePaper.id, notId, patch)
-        setNotations((prev) => prev.map((n) => (n.id === notId ? updated : n)))
-        showToast('已更新符号定义')
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : '更新符号失败')
-      }
-    },
-    [activePaper, showToast],
-  )
-
-  const handleDeleteNotation = useCallback(
-    async (notId: string) => {
-      if (!activePaper) return
-      try {
-        await api.deletePaperNotation(activePaper.id, notId)
-        setNotations((prev) => prev.filter((n) => n.id !== notId))
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : '删除符号失败')
-      }
-    },
-    [activePaper, showToast],
-  )
-
-  const handleTotalPagesDetected = useCallback((paperId: string, pageCount: number) => {
-    setPapers((prev) =>
-      prev.map((p) => (p.id === paperId && p.pageCount !== pageCount ? { ...p, pageCount } : p)),
-    )
-  }, [])
-
-  const applyZoteroBootstrap = useCallback(
-    (data: BootstrapResponse, summaryText: string) => {
-      applyBootstrap(data, summaryText)
-    },
-    [applyBootstrap],
-  )
-
-  const triggerUndoSnapshots = useCallback(
-    async (snapshots: PaperUndoSnapshot[]) => {
-      if (snapshots.length === 0) return
-      try {
-        const res = await api.batchPapers({
-          paperIds: snapshots.map((s) => s.paperId),
-          action: 'restore_snapshots',
-          snapshots,
-        })
-        applyBootstrap(res.bootstrap, '已撤销刚才的操作')
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : '撤销失败')
-      }
-    },
-    [applyBootstrap, showToast],
-  )
-
-  const handleSyncZotero = useCallback(async () => {
-    if (syncingZotero) return
-    setSyncingZotero(true)
-    try {
-      const res = await api.syncZotero('auto')
-      applyZoteroBootstrap(res.bootstrap, res.summaryText)
-      setZoteroConfig(res.config)
-      const fresh = await api.getZoteroConfig().catch(() => null)
-      if (fresh) {
-        setZoteroProbe(fresh.probe)
-        setZoteroConfig(fresh.config)
-      }
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '同步 Zotero 失败，已打开设置')
-      setSettingsInitialTab('zotero')
-      setSettingsOpen(true)
-    } finally {
-      setSyncingZotero(false)
-    }
-  }, [syncingZotero, applyZoteroBootstrap, showToast])
-
-  const handlePaperIndexed = useCallback(
-    (_paperId: string) => {
-      void api
-        .bootstrap()
-        .then((boot) => {
-          setPapers(boot.papers)
-          showToast('已按需完成该文献的 L1 术语坐标索引')
-        })
-        .catch(() => {})
-    },
-    [showToast],
-  )
-
-  const handleAttachPdfToPaper = async (paperId: string, file: File) => {
-    showToast(`正在绑定并索引 ${file.name}…`)
-    try {
-      const updated = await api.attachPdfToPaper(paperId, file)
-      setPapers((prev) => prev.map((p) => (p.id === paperId ? updated : p)))
-      showToast(`已绑定 PDF 并完成术语索引（共 ${updated.pageCount} 页）`)
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '绑定 PDF 失败')
-    }
-  }
-
-  const handlePushNoteToZotero = async (paperId: string) => {
-    if (pushingZoteroPaperId) return
-    setPushingZoteroPaperId(paperId)
-    try {
-      const res = await api.pushNoteToZotero(paperId)
-      if (res.paper) {
-        setPapers((prev) => prev.map((p) => (p.id === paperId ? res.paper! : p)))
-      }
-      showToast(
-        res.updated
-          ? `已手动更新 Zotero 子笔记（${res.noteKey}）`
-          : `已手动回写到 Zotero 子笔记（${res.noteKey}）`,
-      )
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '回写 Zotero 失败'
-      showToast(msg)
-      if (msg.includes('User ID') || msg.includes('API Key') || msg.includes('权限')) {
-        setSettingsInitialTab('zotero')
-        setSettingsOpen(true)
-      }
-    } finally {
-      setPushingZoteroPaperId(null)
-    }
-  }
-
-  const handleCreateCollection = async (
-    name: string,
-    parentId: string | null,
-  ): Promise<Collection | null> => {
-    try {
-      const created = await api.createCollection(name, parentId)
-      setCollections((prev) => [...prev, created])
-      showToast(`已新建文件夹「${created.name}」`)
-      return created
-    } catch {
-      const fallback: Collection = { id: `col-${Date.now()}`, parentId, name, source: 'local' }
-      setCollections((prev) => [...prev, fallback])
-      showToast(`已新建文件夹「${name}」`)
-      return fallback
-    }
-  }
-
-  const handleRenameCollection = async (colId: string, name: string) => {
-    try {
-      const updated = await api.updateCollection(colId, { name })
-      setCollections((prev) => prev.map((c) => (c.id === colId ? updated : c)))
-      showToast(`已重命名为「${updated.name}」`)
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '重命名文件夹失败')
-    }
-  }
-
-  const handleMoveCollectionParent = async (colId: string, newParentId: string | null) => {
-    try {
-      const updated = await api.updateCollection(colId, { parentId: newParentId })
-      setCollections((prev) => prev.map((c) => (c.id === colId ? updated : c)))
-      showToast('已更新文件夹层级位置')
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '移动文件夹失败')
-    }
-  }
-
-  const handleDeleteCollection = async (colId: string) => {
-    try {
-      const res = await api.deleteCollection(colId)
-      if (activeCollectionId === colId) {
-        setActiveCollectionId('col-all')
-      }
-      applyBootstrap(res.bootstrap, '已安全删除文件夹（内部论文已保留）')
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '删除文件夹失败')
-    }
-  }
-
-  const handleCopyBibtex = async (paper: Paper) => {
-    try {
-      const formatted = formatBibtex(paper.bibtex, { arxivId: paper.arxivId }) || paper.bibtex
-      await navigator.clipboard.writeText(formatted)
-      showToast(`已复制「${paper.shortTitle}」的 BibTeX 引用`)
-    } catch {
-      showToast('剪贴板访问受限，请在文献详情中手动复制')
-    }
-  }
-
-  const runSummaryGeneration = useCallback(
-    async (paperId: string, silentOnMissingKey = false) => {
-      setSummarizingPaperId(paperId)
-      try {
-        const updated = await api.generateSummary(paperId)
-        setPapers((prev) => prev.map((p) => (p.id === paperId ? updated : p)))
-        // Refresh full glossary in case new L3 paper terms were extracted
-        const freshBoot = await api.bootstrap()
-        setTerms(freshBoot.terms)
-        showToast('中文导读与本篇新术语表已生成')
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : '生成中文导读失败'
-        if (!silentOnMissingKey) {
-          showToast(msg)
-        }
-      } finally {
-        setSummarizingPaperId((curr) => (curr === paperId ? null : curr))
-      }
-    },
-    [showToast],
-  )
-
-  const handleImportLocalPdf = async (file: File, collectionId = 'col-attn') => {
-    const targetCol = collectionId === 'col-all' ? 'col-attn' : collectionId
-    showToast(`正在上传并解析 ${file.name}…`)
-    try {
-      const created = await api.uploadPdf(file, targetCol)
-      setPapers((prev) => [created, ...prev])
-      setActivePaperId(created.id)
-      setActiveTab('reader')
-      const sumHint =
-        created.autoSummaryQueued || ingestPrefs.autoSummaryOnImport
-          ? '，后台正在排队生成中文导读'
-          : ''
-      const idxHint = ingestPrefs.autoIndexOnImport
-        ? 'L1 术语坐标已索引'
-        : '将在首次打开 PDF 时按需索引'
-      showToast(`已导入「${created.shortTitle}」，${idxHint}${sumHint}`)
-    } catch {
-      // Offline fallback: render locally via PDF.js
-      const url = URL.createObjectURL(file)
-      const cleanTitle = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ')
-      const localPaper: Paper = {
-        id: `paper-local-${Date.now()}`,
-        title: cleanTitle,
-        shortTitle: cleanTitle.slice(0, 56),
-        authors: ['本地导入 PDF'],
-        year: new Date().getFullYear(),
-        venue: 'Local PDF',
-        bibtex: `@misc{local_${Date.now()},\n  title={${cleanTitle}},\n  year={${new Date().getFullYear()}}\n}`,
-        collectionId: targetCol,
-        tags: ['本地PDF'],
-        readStatus: 'reading',
-        pageCount: 1,
-        lastReadPage: 1,
-        addedAt: new Date().toISOString().slice(0, 10),
-        localPdfUrl: url,
-        localFileName: file.name,
-        termContexts: {},
-        summary: {
-          oneLiner: `已通过 PDF.js 在本地加载「${file.name}」。`,
-          problem: '本地后端未连接，无法持久化或调用 AI 导读。',
-          method: '请启动 FastAPI 后端服务以启用完整 PyMuPDF 索引与模型导读。',
-          results: '',
-          limitations: '',
-          keyTermIds: [],
-          modelUsed: '纯前端离线直读',
-          updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
-        },
-      }
-      setPapers((prev) => [localPaper, ...prev])
-      setActivePaperId(localPaper.id)
-      setActiveTab('reader')
-      showToast(`后端未连接，已使用本地直读模式打开 ${file.name}`)
-    }
-  }
-
-  const handleRestorePaper = async (paperId: string) => {
-    try {
-      await api.restorePaper(paperId)
-      const boot = await api.bootstrap()
-      applyBootstrap(boot, '已从回收站恢复该论文')
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '恢复论文失败')
-    }
-  }
-
-  const executeDeletePaper = async (paperId: string, permanent = false) => {
-    try {
-      const res = await api.deletePaper(paperId, permanent)
-      const boot = await api.bootstrap()
-      if (permanent) {
-        applyBootstrap(boot, '已永久移除该文献记录（不删除 Zotero 原始磁盘文件）')
-      } else {
-        const snapshots = res.undoSnapshots || []
-        applyBootstrap(boot, '已移入回收站（30 天内可恢复）', {
-          actionLabel: '撤销',
-          onAction: () => {
-            if (snapshots.length > 0) void triggerUndoSnapshots(snapshots)
-            else void handleRestorePaper(paperId)
-          },
-        })
-      }
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '删除论文失败')
-    }
-  }
-
-  const handleDeletePaper = async (paperId: string, permanent = false) => {
-    const targetPaper =
-      papers.find((p) => p.id === paperId) ?? trashPapers.find((p) => p.id === paperId)
-    if (targetPaper?.deleteLocked) {
-      showToast('该论文已开启「防误删锁定」，请先解锁后再删除')
-      return
-    }
-    if (!confirmBeforeDelete) {
-      await executeDeletePaper(paperId, permanent)
-      return
-    }
-    const label = targetPaper?.shortTitle || targetPaper?.title || '该论文'
-    setPendingDelete({
-      title: permanent ? '永久删除论文' : '移入回收站',
-      description: permanent
-        ? `确定要从本地文献库永久移除「${label}」吗？此操作不可撤销（若来自 Zotero 同步，不会删除 Zotero 原始磁盘文件）。`
-        : `确定要将「${label}」移入回收站吗？30 天内可从左侧「回收站」恢复。`,
-      confirmLabel: permanent ? '永久删除' : '移入回收站',
-      isPermanent: permanent,
-      execute: () => executeDeletePaper(paperId, permanent),
-    })
-  }
-
-  const executeEmptyTrash = async () => {
-    try {
-      const res = await api.emptyTrash()
-      const lockedLeft = res.bootstrap.trashPapers?.length ?? 0
-      const msg =
-        lockedLeft > 0
-          ? `已清空未锁定记录（移除 ${res.purgedCount} 篇，保留 ${lockedLeft} 篇已锁定论文）`
-          : `已清空回收站（共彻底移除 ${res.purgedCount} 篇记录）`
-      applyBootstrap(res.bootstrap, msg)
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '清空回收站失败')
-    }
-  }
-
-  const handleEmptyTrash = async () => {
-    if (trashPapers.length === 0) return
-    if (trashPapers.length > 0 && trashPapers.every((p) => p.deleteLocked)) {
-      showToast('回收站中的论文均已锁定防误删，请先解锁后再清空')
-      return
-    }
-    const unlockedCount = trashPapers.filter((p) => !p.deleteLocked).length
-    const lockedCount = trashPapers.length - unlockedCount
-    if (!confirmBeforeDelete) {
-      await executeEmptyTrash()
-      return
-    }
-    setPendingDelete({
-      title: '清空回收站',
-      description: `确定要清空回收站中 ${unlockedCount} 篇未锁定论文的本地记录吗？此操作不可恢复（不会删除 Zotero 原始磁盘文件）。`,
-      warningNote:
-        lockedCount > 0
-          ? `其中 ${lockedCount} 篇已锁定防误删的论文将被自动跳过并保留在回收站中。`
-          : undefined,
-      confirmLabel: '确认清空',
-      isPermanent: true,
-      execute: executeEmptyTrash,
-    })
-  }
-
-  const handleUpdatePaperCollections = async (
-    paperId: string,
-    collectionIds: string[],
-    opts?: { lockZotero?: boolean },
-  ) => {
-    setPapers((prev) =>
-      prev.map((p) =>
-        p.id === paperId
-          ? {
-              ...p,
-              collectionIds,
-              collectionId: collectionIds[0] || 'col-inbox',
-              ...(opts?.lockZotero !== undefined ? { collectionLocked: opts.lockZotero } : {}),
-            }
-          : p,
-      ),
-    )
-    try {
-      const updated = await api.patchPaper(paperId, {
-        collectionIds,
-        ...(opts?.lockZotero !== undefined ? { collectionLocked: opts.lockZotero } : {}),
-      })
-      setPapers((prev) => prev.map((p) => (p.id === paperId ? updated : p)))
-      showToast('已更新论文所属文件夹')
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '更新文件夹失败')
-    }
-  }
-
-  const handleUpdatePaperMeta = async (paperId: string, patch: Partial<Paper>) => {
-    const effectivePatch: Partial<Paper> =
-      patch.isKeyPaper === true && patch.deleteLocked === undefined
-        ? { ...patch, isKeyPaper: true, deleteLocked: true }
-        : patch
-    try {
-      const updated = await api.patchPaper(paperId, effectivePatch)
-      setPapers((prev) => prev.map((p) => (p.id === paperId ? updated : p)))
-      setTrashPapers((prev) => prev.map((p) => (p.id === paperId ? updated : p)))
-      if (effectivePatch.isKeyPaper === true) {
-        showToast('已加入「关键论文」并自动开启防误删锁定')
-      } else if (patch.isKeyPaper === false) {
-        showToast(
-          updated.deleteLocked
-            ? '已取消关键论文（防误删锁定仍保留，可在右键菜单解锁）'
-            : '已取消关键论文标记',
-        )
-      } else if (Object.keys(effectivePatch).length === 1 && effectivePatch.isPinned !== undefined) {
-        showToast(updated.isPinned ? '已置顶该论文' : '已取消论文置顶')
-      } else if (
-        Object.keys(effectivePatch).length === 1 &&
-        effectivePatch.deleteLocked !== undefined
-      ) {
-        showToast(updated.deleteLocked ? '已锁定论文（防误删保护已开启）' : '已解除防误删锁定')
-      } else if (
-        Object.keys(effectivePatch).length === 1 &&
-        effectivePatch.isToRead !== undefined
-      ) {
-        showToast(updated.isToRead ? '已加入「待读论文」集合' : '已移出「待读论文」集合')
-      } else {
-        showToast('已更新文献信息')
-      }
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '更新文献信息失败')
-    }
-  }
-
-  const handleTogglePaperCollection = (paperId: string, colId: string) => {
-    const target = papers.find((p) => p.id === paperId)
-    if (!target) return
-    const curr = getPaperCollectionIds(target)
-    const exists = curr.includes(colId)
-    const next = exists ? curr.filter((c) => c !== colId) : [...curr, colId]
-    void handleUpdatePaperCollections(paperId, next, { lockZotero: true })
-    const cname = collections.find((c) => c.id === colId)?.name || '目标文件夹'
-    showToast(exists ? `已从「${cname}」移除` : `已加入「${cname}」`)
-  }
-
-  const handleTogglePageBookmark = async (pageNum?: number) => {
-    if (!activePaper) return
-    const targetPage = pageNum ?? activePaper.lastReadPage
-    const existing = pageBookmarks.find((b) => b.pageNum === targetPage)
-    try {
-      if (existing) {
-        await api.deletePaperBookmark(activePaper.id, targetPage)
-        const nextCount = Math.max(0, pageBookmarks.length - 1)
-        setPageBookmarks((prev) => prev.filter((b) => b.pageNum !== targetPage))
-        setPapers((prev) =>
-          prev.map((p) => (p.id === activePaper.id ? { ...p, pageBookmarkCount: nextCount } : p)),
-        )
-        showToast(`已取消第 ${targetPage} 页关键页书签`)
-      } else {
-        const saved = await api.upsertPaperBookmark(activePaper.id, targetPage, '')
-        const nextList = [
-          ...pageBookmarks.filter((b) => b.pageNum !== targetPage),
-          saved,
-        ].sort((a, b) => a.pageNum - b.pageNum)
-        setPageBookmarks(nextList)
-        setPapers((prev) =>
-          prev.map((p) =>
-            p.id === activePaper.id ? { ...p, pageBookmarkCount: nextList.length } : p,
-          ),
-        )
-        showToast(`已收藏第 ${targetPage} 页为关键页书签`)
-      }
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '操作关键页书签失败')
-    }
-  }
-
-  const handleUpdatePageBookmarkLabel = async (pageNum: number, label: string) => {
-    if (!activePaper) return
-    try {
-      const saved = await api.upsertPaperBookmark(activePaper.id, pageNum, label)
-      setPageBookmarks((prev) =>
-        [...prev.filter((b) => b.pageNum !== pageNum), saved].sort(
-          (a, b) => a.pageNum - b.pageNum,
-        ),
-      )
-      showToast('已更新书签备注')
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '更新书签备注失败')
-    }
-  }
-
-  const handleDeletePageBookmark = async (pageNum: number) => {
-    if (!activePaper) return
-    try {
-      await api.deletePaperBookmark(activePaper.id, pageNum)
-      const nextList = pageBookmarks.filter((b) => b.pageNum !== pageNum)
-      setPageBookmarks(nextList)
-      setPapers((prev) =>
-        prev.map((p) =>
-          p.id === activePaper.id ? { ...p, pageBookmarkCount: nextList.length } : p,
-        ),
-      )
-      showToast(`已移除第 ${pageNum} 页书签`)
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '移除书签失败')
-    }
-  }
-
-  const handleEnrichPaper = async (paperId: string) => {
-    showToast('正在联网查询 arXiv / Crossref 元数据…')
-    try {
-      const res = await api.enrichPaper(paperId)
-      setPapers((prev) => prev.map((p) => (p.id === paperId ? res.paper : p)))
-      showToast(
-        res.enrichedFrom ? `已从 ${res.enrichedFrom} 补全文献信息` : '当前文献信息已较完整',
-      )
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '联网补全失败')
-    }
-  }
-
-  const executeBatchAction = async (payload: {
-    paperIds: string[]
-    action:
-      | 'move'
-      | 'add_collections'
-      | 'remove_collection'
-      | 'add_tags'
-      | 'set_status'
-      | 'pin'
-      | 'unpin'
-      | 'lock_delete'
-      | 'unlock_delete'
-      | 'mark_key'
-      | 'unmark_key'
-      | 'mark_to_read'
-      | 'unmark_to_read'
-      | 'soft_delete'
-      | 'restore'
-      | 'hard_delete'
-    collectionIds?: string[]
-    sourceCollectionId?: string
-    tags?: string[]
-    readStatus?: ReadStatus
-  }) => {
-    try {
-      const res = await api.batchPapers(payload)
-      const labelMap: Record<string, string> = {
-        move: `已移动 ${res.affected} 篇论文`,
-        add_collections: `已添加到目标文件夹（${res.affected} 篇）`,
-        remove_collection: `已从当前文件夹移除（${res.affected} 篇）`,
-        add_tags: `已批量补充标签（${res.affected} 篇）`,
-        set_status: `已更新阅读状态（${res.affected} 篇）`,
-        pin: `已置顶 ${res.affected} 篇论文`,
-        unpin: `已取消置顶 ${res.affected} 篇论文`,
-        lock_delete: `已为 ${res.affected} 篇论文开启防误删锁定`,
-        unlock_delete: `已为 ${res.affected} 篇论文解除防误删锁定`,
-        mark_key: `已将 ${res.affected} 篇论文加入「关键论文」并自动锁定`,
-        unmark_key: `已取消 ${res.affected} 篇关键论文标记`,
-        mark_to_read: `已将 ${res.affected} 篇论文加入「待读论文」`,
-        unmark_to_read: `已将 ${res.affected} 篇论文移出「待读论文」`,
-        soft_delete: `已移入回收站（${res.affected} 篇）`,
-        restore: `已从回收站恢复 ${res.affected} 篇论文`,
-        hard_delete: `已永久移除 ${res.affected} 篇记录`,
-      }
-      const skipped = res.skippedLockedCount ?? 0
-      let toastMsg = labelMap[payload.action] || `已处理 ${res.affected} 篇论文`
-      if (skipped > 0) {
-        toastMsg =
-          res.affected === 0
-            ? `选中的 ${skipped} 篇论文均已锁定防误删，请先解锁后再删除`
-            : `${toastMsg}（已跳过 ${skipped} 篇防误删锁定论文）`
-      }
-      const undo = res.undoSnapshots || []
-      applyBootstrap(
-        res.bootstrap,
-        toastMsg,
-        payload.action !== 'hard_delete' && undo.length > 0
-          ? { actionLabel: '撤销', onAction: () => void triggerUndoSnapshots(undo) }
-          : undefined,
-      )
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '批量操作失败')
-    }
-  }
-
-  const handleBatchAction = async (payload: {
-    paperIds: string[]
-    action:
-      | 'move'
-      | 'add_collections'
-      | 'remove_collection'
-      | 'add_tags'
-      | 'set_status'
-      | 'pin'
-      | 'unpin'
-      | 'lock_delete'
-      | 'unlock_delete'
-      | 'mark_key'
-      | 'unmark_key'
-      | 'mark_to_read'
-      | 'unmark_to_read'
-      | 'soft_delete'
-      | 'restore'
-      | 'hard_delete'
-    collectionIds?: string[]
-    sourceCollectionId?: string
-    tags?: string[]
-    readStatus?: ReadStatus
-  }) => {
-    if (payload.action === 'soft_delete' || payload.action === 'hard_delete') {
-      const byId = new Map([...papers, ...trashPapers].map((p) => [p.id, p]))
-      const targets = payload.paperIds
-        .map((id) => byId.get(id))
-        .filter((p): p is Paper => Boolean(p))
-      const lockedCount = targets.filter((p) => p.deleteLocked).length
-      const unlockedCount = targets.length - lockedCount
-      if (targets.length > 0 && unlockedCount === 0) {
-        showToast(
-          lockedCount === 1
-            ? '该论文已开启「防误删锁定」，请先解锁后再删除'
-            : `选中的 ${lockedCount} 篇论文均已锁定防误删，请先解锁后再删除`,
-        )
-        return
-      }
-      if (confirmBeforeDelete) {
-        const isPerm = payload.action === 'hard_delete'
-        const effectiveCount = targets.length > 0 ? unlockedCount : payload.paperIds.length
-        setPendingDelete({
-          title: isPerm ? '批量永久删除论文' : '批量移入回收站',
-          description: isPerm
-            ? `确定要永久移除所选 ${effectiveCount} 篇论文的本地记录吗？此操作不可撤销（不会删除 Zotero 原始磁盘文件）。`
-            : `确定要将所选 ${effectiveCount} 篇论文移入回收站吗？30 天内可随时恢复。`,
-          warningNote:
-            lockedCount > 0
-              ? `其中 ${lockedCount} 篇论文已锁定防误删，将在删除时自动跳过。`
-              : undefined,
-          confirmLabel: isPerm ? '确认永久删除' : '移入回收站',
-          isPermanent: isPerm,
-          execute: () => executeBatchAction(payload),
-        })
-        return
-      }
-    }
-    await executeBatchAction(payload)
-  }
-
-  const handleDropPapersToCollection = (
-    paperIds: string[],
-    targetColId: string,
-    appendMode: boolean,
-  ) => {
-    if (paperIds.length === 0) return
-    if (targetColId === 'col-trash') {
-      void handleBatchAction({ paperIds, action: 'soft_delete' })
-      return
-    }
-    if (targetColId === 'col-key-papers') {
-      void handleBatchAction({ paperIds, action: 'mark_key' })
-      return
-    }
-    if (targetColId === 'col-to-read') {
-      void handleBatchAction({ paperIds, action: 'mark_to_read' })
-      return
-    }
-    if (targetColId === 'col-inbox') {
-      void handleBatchAction({ paperIds, action: 'move', collectionIds: [] })
-      return
-    }
-    void handleBatchAction({
-      paperIds,
-      action: appendMode ? 'add_collections' : 'move',
-      collectionIds: [targetColId],
-    })
-  }
-
-  const handleSaveFilter = async (name: string, filter: SavedFilter['filter']) => {
-    try {
-      const created = await api.createSavedFilter(name, filter)
-      setSavedFilters((prev) => [created, ...prev])
-      showToast(`已保存视图「${created.name}」`)
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '保存视图失败')
-    }
-  }
-
-  const handleDeleteSavedFilter = async (id: string) => {
-    try {
-      await api.deleteSavedFilter(id)
-      setSavedFilters((prev) => prev.filter((f) => f.id !== id))
-      showToast('已删除保存的视图')
-    } catch {
-      showToast('删除视图失败')
-    }
-  }
-
-  const handleJumpToTerm = (termId: string) => {
-    const el = document.querySelector(`[data-term-id="${termId}"]`) as HTMLElement | null
-    const term = terms.find((t) => t.id === termId)
-    if (!term) return
-
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      setHighlightedTermId(termId)
-      window.setTimeout(() => setHighlightedTermId(null), 1500)
-      window.setTimeout(() => {
-        const r = el.getBoundingClientRect()
-        setActiveHover({
-          term,
-          contextNote: activePaper?.termContexts?.[term.id],
-          surfaceText: el.textContent ?? term.termEn,
-          pageNum: activePaper?.lastReadPage || 1,
-          anchorRect: { left: r.left, top: r.top, bottom: r.bottom, right: r.right },
-        })
-        setPinnedHover(true)
-      }, 220)
-    } else {
-      showToast(`「${term.termEn}」不在当前页，可翻页定位`)
-    }
-  }
-
-  const handleSaveTermToL1 = async (hover: ActiveTermHover) => {
-    try {
-      const payload: Omit<TermEntry, 'id' | 'updatedAt'> = {
-        termEn: hover.term.termEn,
-        aliases: hover.term.aliases,
-        termZh: hover.term.termZh,
-        briefDef: hover.term.briefDef,
-        detailDef: hover.term.detailDef,
-        domain: hover.term.domain,
-        origin: 'l1',
-      }
-      const saved = await api.createTerm(payload)
-      setTerms((prev) => {
-        const exists = prev.some((t) => t.id === saved.id)
-        return exists ? prev.map((t) => (t.id === saved.id ? saved : t)) : [saved, ...prev]
-      })
-      setActiveHover({ ...hover, term: saved })
-      showToast(`已将「${saved.termEn}」沉淀至 L1 本地术语库`)
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '保存术语失败')
-    }
-  }
-
-  const handleUpdateRoute = (taskKey: TaskKey, providerId: string, modelName: string) => {
-    setTaskRoutes((prev) =>
-      prev.map((r) => (r.taskKey === taskKey ? { ...r, providerId, modelName } : r)),
-    )
-    void api.updateRoute(taskKey, providerId, modelName).catch(() => {})
-  }
-
-  const handleUpdateProvider = (prov: ModelProvider) => {
-    const isImmediateSecretChange = Boolean(prov.clearApiKey || (prov.apiKey && prov.apiKey.trim()))
-    const optimistic: ModelProvider = {
-      ...prov,
-      apiKey: '',
-      clearApiKey: undefined,
-      hasApiKey: prov.clearApiKey
-        ? isLocalProvider(prov)
-        : prov.apiKey && prov.apiKey.trim()
-          ? true
-          : prov.hasApiKey,
-    }
-    setProviders((prev) => prev.map((p) => (p.id === prov.id ? optimistic : p)))
-    if (providerSaveTimers.current[prov.id]) {
-      window.clearTimeout(providerSaveTimers.current[prov.id])
-    }
-    const commit = () => {
-      void api
-        .updateProvider(prov)
-        .then((saved) => {
-          setProviders((prev) => prev.map((p) => (p.id === saved.id ? saved : p)))
-        })
-        .catch(() => {})
-    }
-    if (isImmediateSecretChange) {
-      commit()
-    } else {
-      providerSaveTimers.current[prov.id] = window.setTimeout(commit, 320)
-    }
-  }
-
-  const handleAddProvider = async (prov: ModelProvider) => {
-    setProviders((prev) => [...prev, prov])
-    try {
-      const saved = await api.createProvider(prov)
-      setProviders((prev) => prev.map((p) => (p.id === prov.id ? saved : p)))
-    } catch (err) {
-      setProviders((prev) => prev.filter((p) => p.id !== prov.id))
-      showToast(err instanceof Error ? err.message : '添加模型端点失败')
-    }
-  }
-
-  const handleSaveProviderHeaders = async (
-    prov: ModelProvider,
-    customHeaders: CustomHeader[],
-  ): Promise<ModelProvider | null> => {
-    // 取消该端点尚未触发的其他字段防抖提交，避免旧快照覆盖刚保存的请求头。
-    if (providerSaveTimers.current[prov.id]) {
-      window.clearTimeout(providerSaveTimers.current[prov.id])
-      delete providerSaveTimers.current[prov.id]
-    }
-    try {
-      const saved = await api.updateProvider({
-        ...prov,
-        apiKey: '',
-        clearApiKey: false,
-        customHeaders,
-      })
-      setProviders((prev) => prev.map((p) => (p.id === saved.id ? saved : p)))
-      return saved
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '保存自定义请求头失败')
-      return null
-    }
-  }
-
-  const handleDeleteProvider = async (providerId: string) => {
-    try {
-      const res = await api.deleteProvider(providerId)
-      if (!res.deleted) return
-      setProviders((prev) => prev.filter((p) => p.id !== providerId))
-      if (res.reassignedRoutes.length > 0 && res.fallbackProviderId) {
-        const fallbackProv = providers.find((p) => p.id === res.fallbackProviderId)
-        const fallbackModel = fallbackProv?.models[0] ?? 'deepseek-flash'
-        setTaskRoutes((prev) =>
-          prev.map((r) =>
-            r.providerId === providerId
-              ? { ...r, providerId: res.fallbackProviderId!, modelName: fallbackModel }
-              : r,
-          ),
-        )
-      }
-      showToast(
-        res.reassignedRoutes.length > 0
-          ? `已删除端点，并将 ${res.reassignedRoutes.length} 个关联路由切换至默认模型`
-          : '已删除自定义模型端点',
-      )
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '删除模型端点失败')
-    }
-  }
-
-  const handleProbeProvider = async (prov: ModelProvider, apiKeyDraft?: string): Promise<boolean> => {
-    try {
-      const res = await api.probeProvider({
-        providerId: prov.id,
-        baseUrl: prov.baseUrl,
-        apiKey: apiKeyDraft?.trim() || undefined,
-        type: prov.type,
-        persist: true,
-      })
-      if (res.models.length > 0) {
-        setProviders((prev) =>
-          prev.map((p) =>
-            p.id === prov.id
-              ? {
-                  ...(res.provider ?? p),
-                  models: res.models,
-                  status: isLocalProvider(p) ? 'local-ready' : (res.provider?.status ?? p.status),
-                }
-              : p,
-          ),
-        )
-        const preview = res.models.slice(0, 6).join('、')
-        const extra = res.models.length > 6 ? ` 等 ${res.models.length} 个` : ''
-        showToast(`已从 ${prov.name} 自动获取 ${res.models.length} 个模型：${preview}${extra}`)
-        return true
-      }
-      showToast(`${prov.name} 服务在线，但暂未返回模型列表`)
-      return false
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : `自动获取 ${prov.name} 模型列表失败`)
-      return false
-    }
-  }
-
-  const getRouteLabel = (taskKey: TaskKey) => {
-    const r = taskRoutes.find((item) => item.taskKey === taskKey)
-    if (!r) return 'DeepSeek-V4.1-Flash'
-    const p = providers.find((item) => item.id === r.providerId)
-    return isLocalProvider(p) ? `本地 · ${r.modelName}` : `云端 · ${r.modelName}`
-  }
-
-  const activeTermsForPaper = useMemo(() => {
-    const packMap = new Map(termPacks.map((p) => [p.id, p]))
-    const paperColSet = activePaper ? new Set(getPaperCollectionIds(activePaper)) : new Set<string>()
-    return terms.filter((t) => {
-      if (t.ignored) return false
-      const memberPackIds = t.packIds && t.packIds.length > 0 ? t.packIds : (t.packId ? [t.packId] : [])
-      if (memberPackIds.length === 0) return true
-      let anyKnown = false
-      for (const pid of memberPackIds) {
-        const pack = packMap.get(pid)
-        if (!pack) {
-          anyKnown = true
-          continue
-        }
-        if (!pack.enabled) continue
-        if (pack.boundCollectionIds.length === 0) return true
-        for (const boundId of pack.boundCollectionIds) {
-          for (const desc of getDescendantIds(collections, boundId)) {
-            if (paperColSet.has(desc)) return true
-          }
-        }
-      }
-      return anyKnown && memberPackIds.every((pid) => !packMap.has(pid))
-    })
-  }, [terms, termPacks, collections, activePaper])
-
-  const handleToggleIgnoreTerm = async (termId: string, ignored: boolean) => {
-    try {
-      const saved = await api.patchTerm(termId, { ignored })
-      setTerms((prev) => prev.map((t) => (t.id === saved.id ? saved : t)))
-      setTermsVersion((v) => v + 1)
-      if (ignored) {
-        setActiveHover((curr) => (curr?.term.id === termId ? null : curr))
-        setPinnedHover(false)
-      }
-      showToast(ignored ? `已屏蔽「${saved.termEn}」高亮显示` : `已恢复「${saved.termEn}」高亮显示`)
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '更新术语状态失败')
-    }
-  }
-
-  const handleVerifyTerm = async (termId: string) => {
-    try {
-      const saved = await api.patchTerm(termId, { verified: true })
-      setTerms((prev) => prev.map((t) => (t.id === saved.id ? saved : t)))
-      setTermsVersion((v) => v + 1)
-      showToast(`已将「${saved.termEn}」标记为已核验`)
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '核验更新失败')
-    }
-  }
-
-  const handleResetTermOverride = async (termId: string) => {
-    try {
-      const reset = await api.resetTermOverride(termId)
-      setTerms((prev) => prev.map((t) => (t.id === reset.id ? reset : t)))
-      setTermsVersion((v) => v + 1)
-      showToast(`已将「${reset.termEn}」还原为术语包原始释义`)
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : '还原术语失败')
-    }
-  }
-
-  const handleInstallPackData = (packData: Record<string, unknown>) => {
-    setMarketImport(packData)
-    setMarketOpen(true)
-  }
-
-  const isHoverTermInL1 = Boolean(
-    activeHover &&
-      terms.some(
-        (t) =>
-          (t.id === activeHover.term.id ||
-            t.termEn.toLowerCase() === activeHover.term.termEn.toLowerCase()) &&
-          t.origin === 'l1',
-      ),
-  )
-
-  const handleSnipComplete = (payload: SnipCapturePayload) => {
-    if (!activePaper) return
-    snipAbortRef.current?.abort()
-    const ctrl = new AbortController()
-    snipAbortRef.current = ctrl
-
-    const snipId = `snip-${Date.now()}`
-    setSnipPinned(false)
-    setSnipState({
-      id: snipId,
-      pageNum: payload.pageNum,
-      imageDataUrl: payload.imageDataUrl,
-      fallbackText: payload.fallbackText,
-      anchorRect: payload.anchorRect,
-      loading: true,
-      streaming: true,
-      output: '',
-      error: null,
-    })
-
-    void consumeSseStream(
-      '/api/ai/vision-formula',
-      {
-        imageBase64: payload.imageDataUrl ?? null,
-        fallbackText: payload.fallbackText ?? null,
-        paperId: activePaper.id,
-        pageNum: payload.pageNum,
-      },
-      (delta) => {
-        setSnipState((curr) =>
-          curr && curr.id === snipId ? { ...curr, loading: false, output: curr.output + delta } : curr,
-        )
-      },
-      () => {
-        setSnipState((curr) =>
-          curr && curr.id === snipId ? { ...curr, loading: false, streaming: false } : curr,
-        )
-      },
-      (err) => {
-        setSnipState((curr) =>
-          curr && curr.id === snipId
-            ? { ...curr, loading: false, streaming: false, error: err }
-            : curr,
-        )
-      },
-      ctrl.signal,
-    )
-  }
-
-  const handleDeleteFormulaNote = async (noteId: string) => {
-    if (!activePaper) return
-    try {
-      await api.deleteFormulaNote(activePaper.id, noteId)
-      setPapers((prev) =>
-        prev.map((p) =>
-          p.id === activePaper.id
-            ? { ...p, formulaNotes: (p.formulaNotes ?? []).filter((n) => n.id !== noteId) }
-            : p,
-        ),
-      )
-      showToast('已删除该条公式笔记')
-    } catch (err) {
-      showToast('删除公式笔记失败')
-      throw err
-    }
-  }
+    papers,
+    setPapers,
+    currentPaperRef,
+    setAnnotations,
+    setFlashedAnnotationId,
+    setStoredNotes,
+    setNotesError,
+    setNotesLoading,
+    setNotesReloadNonce,
+    setNoteFocusRequest,
+    setNotations,
+    setActivePaperId,
+    setActiveTab,
+    setRightOpen,
+    setRightPanelTab,
+    jumpToPageWithHistory,
+    bi,
+    showToast,
+  })
+
+  const {
+    handleTotalPagesDetected,
+    applyZoteroBootstrap,
+    triggerUndoSnapshots,
+    handleSyncZotero,
+    handlePaperIndexed,
+    handleAttachPdfToPaper,
+    handlePushNoteToZotero,
+    handleCreateCollection,
+    handleRenameCollection,
+    handleMoveCollectionParent,
+    handleDeleteCollection,
+    handleCopyBibtex,
+    runSummaryGeneration,
+    handleImportLocalPdf,
+    handleRestorePaper,
+    handleDeletePaper,
+    handleEmptyTrash,
+    handleUpdatePaperCollections,
+    handleUpdatePaperMeta,
+    handleTogglePaperCollection,
+    handleTogglePageBookmark,
+    handleUpdatePageBookmarkLabel,
+    handleDeletePageBookmark,
+    handleEnrichPaper,
+    handleBatchAction,
+    handleDropPapersToCollection,
+    handleSaveFilter,
+    handleDeleteSavedFilter,
+  } = usePaperLibraryActions({
+    activePaper,
+    papers,
+    setPapers,
+    trashPapers,
+    setTrashPapers,
+    collections,
+    setCollections,
+    activeCollectionId,
+    setActiveCollectionId,
+    setActivePaperId,
+    setActiveTab,
+    setSavedFilters,
+    pageBookmarks,
+    setPageBookmarks,
+    setTerms,
+    setTermsCount,
+    setTermsVersion,
+    ingestPrefs,
+    confirmBeforeDelete,
+    setPendingDelete,
+    syncingZotero,
+    setSyncingZotero,
+    pushingZoteroPaperId,
+    setPushingZoteroPaperId,
+    setZoteroProbe,
+    setZoteroConfig,
+    setSettingsInitialTab,
+    setSettingsOpen,
+    setSummarizingPaperId,
+    applyBootstrap,
+    showToast,
+  })
+
+  const {
+    handleUpdateRoute,
+    handleUpdateProvider,
+    handleAddProvider,
+    handleSaveProviderHeaders,
+    handleDeleteProvider,
+    handleProbeProvider,
+    getRouteLabel,
+  } = useProviderRoutingActions({
+    providers,
+    setProviders,
+    taskRoutes,
+    setTaskRoutes,
+    showToast,
+  })
+
+  const {
+    activeTermsForPaper,
+    isHoverTermInL1,
+    handleJumpToTerm,
+    handleSaveTermToL1,
+    handleToggleIgnoreTerm,
+    handleVerifyTerm,
+    handleResetTermOverride,
+    handleInstallPackData,
+  } = useTermGlossaryActions({
+    terms,
+    setTerms,
+    termPacks,
+    setTermsVersion,
+    collections,
+    activePaper,
+    activeHover,
+    setActiveHover,
+    setPinnedHover,
+    setHighlightedTermId,
+    setMarketImport,
+    setMarketOpen,
+    showToast,
+  })
 
   return (
     <div
@@ -2676,7 +1083,12 @@ export default function App() {
                 onFocusAnnotation={(ann) => {
                   setRightOpen(true)
                   setRightPanelTab('notes')
-                  setNoteFocusRequest({ seq: Date.now(), paperId: activePaper.id, noteType: 'annotation', noteId: ann.id })
+                  setNoteFocusRequest({
+                    seq: Date.now(),
+                    paperId: activePaper.id,
+                    noteType: 'annotation',
+                    noteId: ann.id,
+                  })
                   setFlashedAnnotationId(ann.id)
                   window.setTimeout(() => setFlashedAnnotationId(null), 1400)
                 }}
@@ -2892,26 +1304,14 @@ export default function App() {
           <XrefPreviewCard
             paperId={activePaper.id}
             hover={xrefHover}
-            onMouseEnter={() => {
-              isHoveringXrefCardRef.current = true
-              clearXrefTimers()
-            }}
-            onMouseLeave={() => {
-              isHoveringXrefCardRef.current = false
-              handleXrefHoverEnd()
-            }}
+            onMouseEnter={handleXrefCardMouseEnter}
+            onMouseLeave={handleXrefCardMouseLeave}
             onClose={() => setXrefHover(null)}
             onJumpTo={(tp, ny) => jumpToPageWithHistory(tp, ny ?? null)}
-            onOpenMatchedPaper={(mpId) => {
-              isHoveringXrefCardRef.current = false
-              clearXrefTimers()
-              setXrefHover(null)
-              setActivePaperId(mpId)
-              showToast('已切换到库内对应参考文献')
-            }}
+            onOpenMatchedPaper={handleOpenMatchedXrefPaper}
           />
 
-          {/* Selection Floating Menu (SSE Streaming Translate & Contextual Explain + Highlight/Note) */}
+          {/* Selection Floating Menu */}
           <SelectionFloatMenu
             paperId={activePaper.id}
             selection={selectionState}
@@ -2934,11 +1334,7 @@ export default function App() {
             visionModelLabel={getRouteLabel('vision_formula')}
             existingNotations={notations}
             onTogglePin={() => setSnipPinned((v) => !v)}
-            onClose={() => {
-              snipAbortRef.current?.abort()
-              setSnipState(null)
-              setSnipPinned(false)
-            }}
+            onClose={handleCloseSnip}
             onFormulaNoteSaved={handleFormulaNoteSaved}
             onViewFormulaNote={handleViewFormulaNote}
             onNotationCreated={handleNotationCreated}
@@ -3007,12 +1403,15 @@ export default function App() {
       {activeTab === 'glossary' && (
         <GlossaryView
           terms={terms}
+          termsCount={termsCount}
+          termsRevision={termsVersion}
           termPacks={termPacks}
           onAddTerm={(entry) => {
             void api
               .createTerm(entry)
               .then((created) => {
                 setTerms((prev) => [created, ...prev])
+                setTermsCount((c) => c + 1)
                 setTermsVersion((v) => v + 1)
                 showToast(`已新建术语「${created.termEn}」`)
               })
@@ -3033,6 +1432,7 @@ export default function App() {
               .deleteTerm(id)
               .then(() => {
                 setTerms((prev) => prev.filter((t) => t.id !== id))
+                setTermsCount((c) => Math.max(0, c - 1))
                 setTermsVersion((v) => v + 1)
                 showToast('已删除该术语词条')
               })
@@ -3043,6 +1443,7 @@ export default function App() {
               .importTerms(entries)
               .then((res) => {
                 setTerms((prev) => [...res.inserted, ...prev])
+                setTermsCount((c) => c + res.count)
                 setTermsVersion((v) => v + 1)
                 showToast(`成功导入 ${res.count} 条新术语（自动去重）`)
               })
@@ -3125,7 +1526,10 @@ export default function App() {
             papers={papers}
             currentId={activePaper?.id}
             initialImport={marketImport}
-            onClose={() => { setMarketOpen(false); setMarketImport(undefined) }}
+            onClose={() => {
+              setMarketOpen(false)
+              setMarketImport(undefined)
+            }}
             collections={collections}
             activeCollectionId={activeCollectionId}
             onApplied={(bootstrap, toastMsg) => applyBootstrap(bootstrap, toastMsg)}

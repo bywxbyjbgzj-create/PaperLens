@@ -10,7 +10,7 @@ $ProjectRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $FrontendDir = Join-Path $ProjectRoot "frontend"
 $DistDir = Join-Path $FrontendDir "dist"
 
-Write-Host "=== PaperLens 本机前端热更新 (API v1.9.0) ===" -ForegroundColor Cyan
+Write-Host "=== PaperLens 本机前端热更新 (API v1.9.9) ===" -ForegroundColor Cyan
 
 if (-not $SkipBuild) {
   Write-Host "[1/4] 编译前端 (tsc + vite build)..." -ForegroundColor Yellow
@@ -60,8 +60,8 @@ foreach ($f in $allFiles) {
 
 $builtAt = (Get-Date).ToString("yyyy-MM-dd HH:mm:ss")
 $manifestObj = [ordered]@{
-  apiVersion = "1.9.0"
-  appVersion = "1.9.0"
+  apiVersion = "1.9.9"
+  appVersion = "1.9.9"
   builtAt    = $builtAt
   files      = $filesMap
 }

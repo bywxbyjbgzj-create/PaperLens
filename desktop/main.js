@@ -1,5 +1,6 @@
 const { app, BrowserWindow, Menu, dialog, ipcMain, nativeTheme, shell } = require('electron')
 const { spawn, execSync } = require('child_process')
+const crypto = require('crypto')
 const fs = require('fs')
 const http = require('http')
 const net = require('net')
@@ -24,6 +25,8 @@ let activeStaticInfo = { staticDir: null, source: 'builtin', builtAt: null }
 let activePort = null
 let logStream = null
 let isQuitting = false
+let registeredHeaderHookPort = null
+const authToken = crypto.randomBytes(32).toString('base64url')
 
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
@@ -74,8 +77,8 @@ function resolveDataDir() {
         chosen = parsed.dataDir.trim()
       }
     }
-  } catch {
-    // ignore malformed settings
+  } catch (err) {
+    writeLog(`Failed to read desktop settings: ${err instanceof Error ? err.message : String(err)}`)
   }
 
   if (!chosen) {
@@ -85,8 +88,8 @@ function resolveDataDir() {
     try {
       fs.mkdirSync(path.dirname(settingsPath), { recursive: true })
       fs.writeFileSync(settingsPath, JSON.stringify({ dataDir: chosen }, null, 2), 'utf-8')
-    } catch {
-      // ignore write failure
+    } catch (err) {
+      writeLog(`Failed to write desktop settings: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
 
@@ -99,8 +102,8 @@ function resolveDataDir() {
     try {
       fs.copyFileSync(legacyDb, targetDb)
       copyDirIfMissing(path.join(DEV_LEGACY_DATA, 'pdfs'), path.join(chosen, 'pdfs'))
-    } catch {
-      // non-fatal
+    } catch (err) {
+      writeLog(`Failed to migrate legacy dataDir: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
 
@@ -146,29 +149,48 @@ function findFreePort() {
   })
 }
 
+const MAX_LOG_BYTES = 5 * 1024 * 1024
+const DANGEROUS_OPEN_EXTENSIONS = new Set([
+  '.exe', '.bat', '.cmd', '.ps1', '.vbs', '.js', '.mjs', '.cjs',
+  '.msi', '.scr', '.com', '.hta', '.pif', '.reg', '.wsf', '.wsh',
+])
+
 function redactLogText(input) {
   return String(input ?? '')
     .replace(/\bsk-[A-Za-z0-9_-]{10,}\b/g, 'sk-[REDACTED]')
     .replace(/(Bearer\s+)[A-Za-z0-9._-]{12,}/gi, '$1[REDACTED]')
     .replace(/(Zotero-API-Key['":\s=]+)[A-Za-z0-9_-]{8,}/gi, '$1[REDACTED]')
     .replace(/(\/keys\/)[A-Za-z0-9_-]{10,}/gi, '$1[REDACTED]')
+    .replace(/(api[_-]?key['":\s=]+)[A-Za-z0-9_-]{12,}/gi, '$1[REDACTED]')
 }
 
 function writeLog(msg) {
+  const line = `[${new Date().toISOString()}] ${redactLogText(msg)}`
   try {
     if (!logStream && activeDataDir) {
-      logStream = fs.createWriteStream(path.join(activeDataDir, 'desktop.log'), { flags: 'a' })
+      const logPath = path.join(activeDataDir, 'desktop.log')
+      try {
+        if (fs.existsSync(logPath) && fs.statSync(logPath).size > MAX_LOG_BYTES) {
+          fs.renameSync(logPath, `${logPath}.1`)
+        }
+      } catch (rotErr) {
+        console.error(`[log-rotate] failed: ${redactLogText(rotErr instanceof Error ? rotErr.message : String(rotErr))}`)
+      }
+      logStream = fs.createWriteStream(logPath, { flags: 'a' })
     }
     if (logStream) {
-      logStream.write(`[${new Date().toISOString()}] ${redactLogText(msg)}\n`)
+      logStream.write(`${line}\n`)
+    } else {
+      console.error(line)
     }
-  } catch {
-    // ignore logging failures
+  } catch (err) {
+    console.error(`[writeLog] failed: ${redactLogText(err instanceof Error ? err.message : String(err))} | ${line}`)
   }
 }
 
-function waitForBackendHealth(port, timeoutMs = 25000) {
+function waitForBackendHealth(port, timeoutMs = 25000, maxConsecutiveHttpErrors = 5) {
   const startedAt = Date.now()
+  let consecutiveHttpErrors = 0
   return new Promise((resolve, reject) => {
     const probe = () => {
       if (backendProc && backendProc.exitCode !== null) {
@@ -178,14 +200,19 @@ function waitForBackendHealth(port, timeoutMs = 25000) {
       const req = http.get(`http://127.0.0.1:${port}/api/health`, (res) => {
         res.resume()
         if (res.statusCode === 200) {
+          consecutiveHttpErrors = 0
           resolve()
-        } else if (Date.now() - startedAt > timeoutMs) {
-          reject(new Error(`后端健康检查异常（HTTP ${res.statusCode}）`))
         } else {
-          setTimeout(probe, 250)
+          consecutiveHttpErrors += 1
+          if (consecutiveHttpErrors >= maxConsecutiveHttpErrors || Date.now() - startedAt > timeoutMs) {
+            reject(new Error(`后端健康检查异常（HTTP ${res.statusCode}）`))
+          } else {
+            setTimeout(probe, 250)
+          }
         }
       })
       req.on('error', () => {
+        consecutiveHttpErrors = 0
         if (Date.now() - startedAt > timeoutMs) {
           reject(new Error('本地后端启动超时，请查看数据目录下的 desktop.log'))
         } else {
@@ -211,6 +238,7 @@ function startBackend(dataDir, staticInfo, port) {
     PAPERLENS_STATIC_SOURCE: staticSource,
     PAPERLENS_OVERRIDE_BUILT_AT: overrideBuiltAt,
     PAPERLENS_PORT: String(port),
+    PAPERLENS_AUTH_TOKEN: authToken,
     PYTHONUNBUFFERED: '1',
   }
 
@@ -256,8 +284,8 @@ function stopBackend() {
     } else {
       process.kill(pid, 'SIGTERM')
     }
-  } catch {
-    // already exited
+  } catch (err) {
+    writeLog(`stopBackend failed (pid=${pid}): ${err instanceof Error ? err.message : String(err)}`)
   }
 }
 
@@ -274,7 +302,8 @@ function loadWindowState() {
       y: typeof data.y === 'number' ? data.y : undefined,
       isMaximized: Boolean(data.isMaximized),
     }
-  } catch {
+  } catch (err) {
+    writeLog(`Failed to load window state: ${err instanceof Error ? err.message : String(err)}`)
     return defaults
   }
 }
@@ -289,12 +318,12 @@ function saveWindowState(win) {
       JSON.stringify({ ...bounds, isMaximized }, null, 2),
       'utf-8',
     )
-  } catch {
-    // ignore
+  } catch (err) {
+    writeLog(`Failed to save window state: ${err instanceof Error ? err.message : String(err)}`)
   }
 }
 
-function createMainWindow(port) {
+async function createMainWindow(port) {
   const state = loadWindowState()
   const iconPath = path.join(__dirname, 'assets', 'icon.ico')
   const bg = nativeTheme.shouldUseDarkColors ? '#191816' : '#FAF9F5'
@@ -315,7 +344,7 @@ function createMainWindow(port) {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
     },
   })
 
@@ -338,15 +367,100 @@ function createMainWindow(port) {
   })
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(`http://127.0.0.1:${port}`)) {
+    let parsed
+    try {
+      parsed = new URL(url)
+    } catch {
+      writeLog(`Rejected invalid URL in setWindowOpenHandler: ${String(url).slice(0, 120)}`)
+      return { action: 'deny' }
+    }
+    if (parsed.origin === `http://127.0.0.1:${port}`) {
       return { action: 'allow' }
     }
-    void shell.openExternal(url)
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      void shell.openExternal(parsed.href)
+    } else {
+      writeLog(`Rejected disallowed URL scheme in setWindowOpenHandler: ${parsed.protocol}`)
+    }
     return { action: 'deny' }
   })
 
-  void win.loadURL(`http://127.0.0.1:${port}/`)
+  win.webContents.on('will-navigate', (event, targetUrl) => {
+    let parsed
+    try {
+      parsed = new URL(targetUrl)
+    } catch {
+      event.preventDefault()
+      writeLog(`Rejected invalid URL in will-navigate: ${String(targetUrl).slice(0, 120)}`)
+      return
+    }
+    if (parsed.origin === `http://127.0.0.1:${port}`) {
+      return
+    }
+    event.preventDefault()
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      writeLog(`Blocked navigation and opened externally: ${parsed.origin}`)
+      void shell.openExternal(parsed.href)
+    } else {
+      writeLog(`Rejected disallowed URL scheme in will-navigate: ${parsed.protocol}`)
+    }
+  })
+
+  if (registeredHeaderHookPort !== port) {
+    const allowedOrigins = new Set([`http://127.0.0.1:${port}`, `http://localhost:${port}`])
+    win.webContents.session.webRequest.onBeforeSendHeaders(
+      { urls: [`http://127.0.0.1:${port}/api/*`, `http://localhost:${port}/api/*`] },
+      (details, callback) => {
+        const requestHeaders = { ...details.requestHeaders }
+        let pathname = ''
+        try {
+          pathname = new URL(details.url).pathname
+        } catch {
+          callback({ requestHeaders })
+          return
+        }
+        if (pathname === '/api/health') {
+          callback({ requestHeaders })
+          return
+        }
+        let originKey = null
+        let tokenKey = null
+        for (const key of Object.keys(requestHeaders)) {
+          const lower = key.toLowerCase()
+          if (lower === 'origin') originKey = key
+          else if (lower === 'x-paperlens-token') tokenKey = key
+        }
+        if (originKey !== null) {
+          const originVal = String(requestHeaders[originKey] ?? '').trim()
+          if (!allowedOrigins.has(originVal)) {
+            callback({ requestHeaders })
+            return
+          }
+        }
+        if (tokenKey === null) {
+          requestHeaders['X-PaperLens-Token'] = authToken
+        }
+        callback({ requestHeaders })
+      },
+    )
+    registeredHeaderHookPort = port
+  }
+
+  try {
+    await win.webContents.session.cookies.set({
+      url: `http://127.0.0.1:${port}`,
+      name: 'paperlens_token',
+      value: authToken,
+      httpOnly: true,
+      sameSite: 'strict',
+      path: '/',
+    })
+  } catch (err) {
+    writeLog(`Failed to set paperlens_token cookie: ${err instanceof Error ? err.message : String(err)}`)
+  }
+
   mainWindow = win
+  void win.loadURL(`http://127.0.0.1:${port}/`)
   return win
 }
 
@@ -362,8 +476,47 @@ function registerIpcHandlers() {
   })
 
   ipcMain.handle('shell:openPath', async (_event, targetPath) => {
-    if (typeof targetPath === 'string' && targetPath.trim()) {
-      await shell.openPath(targetPath)
+    if (typeof targetPath !== 'string' || !targetPath.trim()) {
+      return
+    }
+    if (!activeDataDir) {
+      writeLog('Rejected shell:openPath: activeDataDir is not initialized')
+      return
+    }
+    const resolvedTarget = path.resolve(targetPath.trim())
+    const resolvedBase = path.resolve(activeDataDir)
+    if (!fs.existsSync(resolvedTarget)) {
+      writeLog(`Rejected shell:openPath: path does not exist: ${resolvedTarget}`)
+      return
+    }
+    let realTarget
+    let realBase
+    let stat
+    try {
+      realTarget = fs.realpathSync(resolvedTarget)
+      realBase = fs.realpathSync(resolvedBase)
+      stat = fs.statSync(realTarget)
+    } catch (err) {
+      writeLog(`Rejected shell:openPath: stat/realpath failed for ${resolvedTarget}: ${err instanceof Error ? err.message : String(err)}`)
+      return
+    }
+    const normTarget = process.platform === 'win32' ? realTarget.toLowerCase() : realTarget
+    const normBase = process.platform === 'win32' ? realBase.toLowerCase() : realBase
+    const basePrefix = normBase.endsWith(path.sep) ? normBase : normBase + path.sep
+    if (normTarget !== normBase && !normTarget.startsWith(basePrefix)) {
+      writeLog(`Rejected shell:openPath outside activeDataDir: ${realTarget}`)
+      return
+    }
+    if (stat.isFile()) {
+      const ext = path.extname(realTarget).toLowerCase()
+      if (DANGEROUS_OPEN_EXTENSIONS.has(ext)) {
+        writeLog(`Rejected shell:openPath for dangerous extension (${ext}): ${realTarget}`)
+        return
+      }
+    }
+    const errMsg = await shell.openPath(realTarget)
+    if (errMsg) {
+      writeLog(`shell:openPath failed for ${realTarget}: ${errMsg}`)
     }
   })
 
@@ -426,7 +579,7 @@ app.whenReady().then(async () => {
     activePort = await findFreePort()
     startBackend(activeDataDir, activeStaticInfo, activePort)
     await waitForBackendHealth(activePort)
-    createMainWindow(activePort)
+    await createMainWindow(activePort)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     writeLog(`Startup failed: ${msg}`)

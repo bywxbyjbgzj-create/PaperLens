@@ -40,9 +40,16 @@ interface Props {
   query: string
   onSearch: (value: string) => void
   loading: boolean
+  indexSynced?: boolean
 }
 
-export function Catalog({ filter, onFilter, items, category, groups, onSelect, query, onSearch, loading }: Props) {
+function formatSize(bytes?: number): string {
+  if (!bytes || bytes <= 0) return ''
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+export function Catalog({ filter, onFilter, items, category, groups, onSelect, query, onSearch, loading, indexSynced = false }: Props) {
   const { bi } = useI18n()
   const [list, setList] = useState(false)
   const group = groups.options.find(c => c.id === category)
@@ -76,6 +83,11 @@ export function Catalog({ filter, onFilter, items, category, groups, onSelect, q
         style={filter === key ? { background: 'var(--accent-soft)', color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}>
         {label} <span className="tabular-nums">{count}</span>
       </button>)}
+      {!indexSynced && q && (
+        <span className="mk-muted self-center ml-auto text-xs">
+          {bi('尚未同步推荐索引，当前仅按词包元数据搜索', 'Indexes unsynced — searching metadata only')}
+        </span>
+      )}
     </div>
     {loading && !visible.length ? <div className="mk-empty">{bi('正在读取目录…', 'Loading catalog…')}</div> :
       !visible.length ? <div className="mk-empty">{filter === 'updates' ? bi('当前范围内没有可用更新。', 'No updates in this selection.') :
@@ -105,13 +117,23 @@ export function Catalog({ filter, onFilter, items, category, groups, onSelect, q
             </div>
             <p className="line-clamp-2 leading-5 text-[var(--text-secondary)]">{item.description || item.domain}</p>
             <div className="mt-auto flex flex-wrap items-center gap-2">
-              <span className="mk-muted mr-auto">{item.termCount || '—'} {bi('条', 'entries')} · {item.license === 'NOASSERTION' ? bi('许可未声明', 'No license declared') : item.license}</span>
+              <span className="mk-muted mr-auto">
+                {item.termCount || '—'} {bi('条', 'entries')}
+                {item.sizeBytes ? ` · ${formatSize(item.sizeBytes)}` : ''}
+                {' · '}{item.license === 'NOASSERTION' ? bi('许可未声明', 'No license declared') : item.license}
+              </span>
+              {item.requiresUpgrade && (
+                <span className="mk-chip" style={{ color: 'var(--status-warn)' }}>{bi('需升级客户端', 'Upgrade required')}</span>
+              )}
+              {item.quality?.entryLevel === 'basic' && (
+                <span className="mk-chip">{bi('双语基础', 'Basic bilingual')}</span>
+              )}
               {item.sourceType === 'official' && item.cached && (
                 <span className="mk-chip">{bi('已缓存', 'Cached')}</span>
               )}
               {item.updateAvailable && <span className="mk-chip" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>{bi('可更新', 'Update')} v{item.version}</span>}
               {item.installed && <span className="mk-chip"><Check size={12} />{bi('已安装', 'Installed')}</span>}
-              <span className="mk-back">{item.sourceType === 'official' && !item.cached ? bi('下载预览', 'Download preview') : bi('查看详情', 'Details')}<ArrowUpRight size={14} /></span>
+              <span className="mk-back">{item.requiresUpgrade ? bi('暂不可装', 'Locked') : item.sourceType === 'official' && !item.cached ? bi('下载预览', 'Download preview') : bi('查看详情', 'Details')}<ArrowUpRight size={14} /></span>
             </div>
           </button>
         })}

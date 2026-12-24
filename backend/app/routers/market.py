@@ -6,20 +6,26 @@ import re
 import secrets
 import time
 from collections import OrderedDict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from threading import Lock
 from typing import Any, Literal
 
 import httpx
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from .. import db, builtin_packs
+from .. import db, builtin_packs, term_store
 from ..extensions import catalog, csv_import, pack_cache
 from ..extensions.manifest import TERM_PACK
-from ..services import index_queue, net_utils, term_pack_service
+from ..services import index_queue, net_utils, term_job_service, term_pack_service
 
 router = APIRouter(prefix="/api/term-packs")
+
+
+def _terms_mode(request: Request, query_mode: str | None = None) -> str:
+    raw = (query_mode or request.headers.get("x-paperlens-terms-mode") or "full").strip().lower()
+    return "summary" if raw == "summary" else "full"
 
 
 class TermPackInstallReq(BaseModel):
@@ -29,6 +35,7 @@ class TermPackInstallReq(BaseModel):
     packData: dict[str, Any] | None = None
     registryId: str | None = None
     previewId: str | None = None
+    summaryOnly: bool = False
     conflictMode: Literal["keep_local", "coexist", "overwrite_pack_only", "overwrite_all"] = "keep_local"
     boundCollectionIds: list[str] | None = None
     syncRemoved: bool = False
@@ -50,6 +57,13 @@ class CsvPreviewReq(BaseModel):
     packMeta: dict[str, Any] = {}
     delimiter: str | None = None
     aliasDelimiter: str = "|"
+    importMode: Literal["standard", "bilingual_basic"] = "standard"
+
+
+class TermJobCreateReq(BaseModel):
+    action: Literal["sync_indexes", "prepare_group", "install_group", "rebuild_index"]
+    payload: dict[str, Any] = {}
+    idempotencyKey: str | None = None
 
 
 @dataclass(frozen=True)
@@ -58,12 +72,22 @@ class Prepared:
     source: str
     url: str = ""
     registry: str | None = None
+    revision: int | None = None
 
 
 # Short-lived, process-local snapshots. The confirmed bytes cannot change between
 # preview and install, including when a registry URL changes in the meantime.
 _previews: OrderedDict[str, tuple[float, Prepared]] = OrderedDict()
 _lock = Lock()
+
+
+def peek_snapshot(token: str) -> Prepared | None:
+    now = time.monotonic()
+    with _lock:
+        while _previews and next(iter(_previews.values()))[0] <= now:
+            _previews.popitem(last=False)
+        entry = _previews.get(token)
+        return entry[1] if entry else None
 
 
 def snapshot(prepared: Prepared | None = None, token: str = "") -> str | Prepared:
@@ -94,10 +118,16 @@ def _has_update(installed: str, available: str) -> bool:
 
 
 @router.get("/coverage/{paper_id}")
-async def paper_coverage(paper_id: str):
+async def paper_coverage(paper_id: str, detailsOffset: int = 0, detailsLimit: int | None = None):
     from starlette.concurrency import run_in_threadpool
     from ..services.term_coverage import report
-    result = await run_in_threadpool(report, paper_id, await catalog.official_catalog())
+    result = await run_in_threadpool(
+        report,
+        paper_id,
+        await catalog.official_catalog(),
+        details_offset=max(0, detailsOffset),
+        details_limit=(min(200, max(1, detailsLimit)) if detailsLimit is not None else None),
+    )
     if result is None:
         raise HTTPException(404, "论文不存在")
     return result
@@ -142,13 +172,20 @@ async def get_term_pack_catalog(refresh: bool = False):
                        for p in reg["cachedPacks"] if p.get("id") and p.get("downloadUrl")]} for reg in registries]
     eff, mode, detected = net_utils.resolve_effective_proxy()
     return {
-        "builtIn": bundled, "installed": installed, "registries": annotated_regs,
+        "builtIn": bundled,
+        "installed": installed,
+        "registries": annotated_regs,
         "official": [{**annotated(p, "official"), "cached": p["sha256"] in cached} for p in official["packs"]],
+        "groups": official.get("groups") or [],
+        "indexes": official.get("indexes") or [],
+        "indexStatus": official.get("indexStatus") or {"status": "unsynced", "totalIndexes": 0, "syncedIndexes": 0, "staleIndexes": 0, "totalBytes": 0},
+        "generation": official.get("generation") or "",
+        "warnings": official.get("warnings") or [],
         "officialFetchedAt": official.get("fetchedAt"),
-        "categories": official["categories"], "officialConfigured": official["configured"],
+        "categories": official["categories"],
+        "officialConfigured": official["configured"],
         "officialError": " / ".join(errors),
-        "network": {**db.get_network_config(), "effectiveProxy": eff, "mode": mode,
-                    "detectedSystemProxy": detected},
+        "network": {**db.get_network_config(), "effectiveProxy": eff, "mode": mode, "detectedSystemProxy": detected},
     }
 
 
@@ -216,7 +253,12 @@ async def resolve(req: TermPackInstallReq, *, installing: bool = False) -> Prepa
         raise HTTPException(502, "无法读取远程术语包，请检查地址或网络设置") from exc
 
 
-def _build_preview_response(prepared: Prepared, *, is_installed_view: bool = False) -> dict[str, Any]:
+def _build_preview_response(
+    prepared: Prepared,
+    *,
+    is_installed_view: bool = False,
+    summary_only: bool = False,
+) -> dict[str, Any]:
     terms = prepared.pack["terms"]
     pack_id = prepared.pack["id"]
     conflicts: list[int] = []
@@ -224,119 +266,90 @@ def _build_preview_response(prepared: Prepared, *, is_installed_view: bool = Fal
     alias_conflicts: list[dict[str, Any]] = []
 
     if not is_installed_view:
-        existing_terms = db.list_terms()
-        pack_names = {p["id"]: p["name"] for p in db.list_term_packs()}
-        by_en: dict[str, list[dict[str, Any]]] = {}
-        by_alias: dict[str, list[dict[str, Any]]] = {}
-        for et in existing_terms:
-            if et.get("ignored"):
-                continue
-            en_low = et["termEn"].strip().lower()
-            by_en.setdefault(en_low, []).append(et)
-            for al in et.get("aliases") or []:
-                al_low = str(al).strip().lower()
-                if al_low:
-                    by_alias.setdefault(al_low, []).append(et)
-
-        seen_alias_keys: set[tuple[int, str, str]] = set()
-        for i, term in enumerate(terms):
-            en_raw = str(term["termEn"]).strip()
-            en_low = en_raw.lower()
-            en_matches = by_en.get(en_low, [])
-            if en_matches:
-                conflicts.append(i)
-                ep_ids = list(dict.fromkeys(
-                    pid for m in en_matches for pid in (m.get("packIds") or ([m["packId"]] if m.get("packId") else []))
-                ))
-                conflict_details.append({
-                    "index": i,
-                    "termEn": en_raw,
-                    "existingTermIds": [m["id"] for m in en_matches],
-                    "existingPackIds": ep_ids,
-                    "existingPackNames": [pack_names.get(pid, pid) for pid in ep_ids],
-                    "samePack": any(pack_id in (m.get("packIds") or ([m["packId"]] if m.get("packId") else [])) for m in en_matches),
-                })
-
-            def _is_self(existing_entry: dict[str, Any]) -> bool:
-                pids = existing_entry.get("packIds") or ([existing_entry["packId"]] if existing_entry.get("packId") else [])
-                return pack_id in pids and existing_entry["termEn"].strip().lower() == en_low
-
-            for hit in by_alias.get(en_low, []):
-                if _is_self(hit):
-                    continue
-                key = (i, en_low, hit["id"])
-                if key in seen_alias_keys:
-                    continue
-                seen_alias_keys.add(key)
-                pid = hit.get("packId")
-                alias_conflicts.append({
-                    "index": i,
-                    "termEn": en_raw,
-                    "matchedSurface": en_raw,
-                    "conflictKind": "term_hits_existing_alias",
-                    "existingTermId": hit["id"],
-                    "existingTermEn": hit["termEn"],
-                    "existingPackId": pid,
-                    "existingPackName": pack_names.get(pid, "个人术语库") if pid else "个人术语库",
-                })
-
-            for al in term.get("aliases") or []:
-                al_raw = str(al).strip()
-                al_low = al_raw.lower()
-                if not al_low:
-                    continue
-                for hit in by_en.get(al_low, []):
-                    if _is_self(hit):
-                        continue
-                    key = (i, al_low, hit["id"])
-                    if key in seen_alias_keys:
-                        continue
-                    seen_alias_keys.add(key)
-                    pid = hit.get("packId")
-                    alias_conflicts.append({
-                        "index": i,
-                        "termEn": en_raw,
-                        "matchedSurface": al_raw,
-                        "conflictKind": "alias_hits_existing_term",
-                        "existingTermId": hit["id"],
-                        "existingTermEn": hit["termEn"],
-                        "existingPackId": pid,
-                        "existingPackName": pack_names.get(pid, "个人术语库") if pid else "个人术语库",
-                    })
-                for hit in by_alias.get(al_low, []):
-                    if _is_self(hit):
-                        continue
-                    key = (i, al_low, hit["id"])
-                    if key in seen_alias_keys:
-                        continue
-                    seen_alias_keys.add(key)
-                    pid = hit.get("packId")
-                    alias_conflicts.append({
-                        "index": i,
-                        "termEn": en_raw,
-                        "matchedSurface": al_raw,
-                        "conflictKind": "alias_hits_existing_alias",
-                        "existingTermId": hit["id"],
-                        "existingTermEn": hit["termEn"],
-                        "existingPackId": pid,
-                        "existingPackName": pack_names.get(pid, "个人术语库") if pid else "个人术语库",
-                    })
+        with db.get_conn() as conn:
+            revision = term_store.get_catalog_state_in_conn(conn)["termsRevision"]
+        prepared = replace(prepared, revision=revision)
+        # Batched SQL lookup via term_search_keys (never calls db.list_terms()!)
+        conflicts, conflict_details, alias_conflicts = term_store.lookup_conflicts_for_candidates(terms, pack_id)
 
     version_diff = None if is_installed_view else db.compute_pack_diff(pack_id, prepared.pack)
+    preview_id = None if is_installed_view else snapshot(prepared)
+    pack_payload = {**prepared.pack, "sourceType": prepared.source, "termCount": len(terms)}
+    if summary_only:
+        pack_payload["terms"] = terms[:25]
     return {
-        "pack": {**prepared.pack, "sourceType": prepared.source, "termCount": len(terms)},
-        "previewId": None if is_installed_view else snapshot(prepared),
+        "pack": pack_payload,
+        "previewId": preview_id,
+        "summaryOnly": summary_only,
+        "conflictCount": len(conflicts),
+        "aliasConflictCount": len(alias_conflicts),
         "conflicts": conflicts,
-        "conflictDetails": conflict_details,
-        "aliasConflicts": alias_conflicts,
+        "conflictDetails": conflict_details if not summary_only else conflict_details[:25],
+        "aliasConflicts": alias_conflicts if not summary_only else alias_conflicts[:25],
         "versionDiff": version_diff,
+    }
+
+
+@router.get("/previews/{preview_id}/entries")
+def list_preview_entries(
+    preview_id: str,
+    q: str = "",
+    filter: str = "all",
+    offset: int = 0,
+    limit: int = 25,
+):
+    prepared = peek_snapshot(preview_id)
+    if prepared is None:
+        raise HTTPException(410, "预览快照已过期或不存在，请重新预览")
+    terms = prepared.pack["terms"]
+    pack_id = prepared.pack["id"]
+    conflicts, _, alias_conflicts = term_store.lookup_conflicts_for_candidates(terms, pack_id)
+    conflict_set = set(conflicts)
+    alias_set = {c["index"] for c in alias_conflicts}
+    q_low = q.strip().casefold()
+    matched: list[dict[str, Any]] = []
+    for idx, t in enumerate(terms):
+        if filter == "conflicts" and idx not in conflict_set:
+            continue
+        if filter == "alias_conflicts" and idx not in alias_set:
+            continue
+        if filter == "missing_only" and idx in conflict_set:
+            continue
+        if q_low:
+            hay = " ".join([
+                str(t.get("termEn") or ""),
+                str(t.get("termZh") or ""),
+                str(t.get("briefDef") or ""),
+                *(str(a) for a in (t.get("aliases") or [])),
+            ]).casefold()
+            if q_low not in hay:
+                continue
+        matched.append({
+            **t,
+            "_index": idx,
+            "_hasConflict": idx in conflict_set,
+            "_hasAliasConflict": idx in alias_set,
+        })
+    page_size = max(1, min(100, int(limit or 25)))
+    start = max(0, int(offset or 0))
+    page = matched[start : start + page_size]
+    next_offset = start + page_size if start + page_size < len(matched) else None
+    return {
+        "items": page,
+        "total": len(matched),
+        "offset": start,
+        "nextOffset": next_offset,
     }
 
 
 @router.post("/preview")
 async def preview(req: TermPackInstallReq):
     prepared = await resolve(req)
-    return _build_preview_response(prepared, is_installed_view=bool(req.installedPackId))
+    return _build_preview_response(
+        prepared,
+        is_installed_view=bool(req.installedPackId),
+        summary_only=bool(req.summaryOnly),
+    )
 
 
 @router.post("/csv/inspect")
@@ -356,6 +369,7 @@ def preview_csv_pack(req: CsvPreviewReq):
             pack_meta=req.packMeta,
             delimiter=req.delimiter,
             alias_delimiter=req.aliasDelimiter,
+            import_mode=req.importMode,
         )
         validated = TERM_PACK.validate(pack_payload)
         if invalid_rows:
@@ -369,22 +383,51 @@ def preview_csv_pack(req: CsvPreviewReq):
         raise HTTPException(400, str(exc)) from exc
 
 
+@router.post("/jobs")
+def create_term_job(req: TermJobCreateReq):
+    try:
+        job = term_job_service.start_job(
+            req.action,
+            req.payload,
+            idempotency_key=req.idempotencyKey,
+        )
+        return JSONResponse(job, status_code=202)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
+
+
+@router.get("/jobs/{job_id}")
+def get_term_job(job_id: str):
+    job = term_store.get_job(job_id)
+    if not job:
+        raise HTTPException(404, "任务不存在")
+    return job
+
+
+@router.post("/jobs/{job_id}/cancel")
+def cancel_term_job(job_id: str):
+    job = term_job_service.cancel_job(job_id)
+    if not job:
+        raise HTTPException(404, "任务不存在")
+    return job
+
+
 @router.post("/install")
-async def install_term_pack_endpoint(req: TermPackInstallReq):
+async def install_term_pack_endpoint(req: TermPackInstallReq, request: Request, termsMode: str | None = None):
     prepared = await resolve(req, installing=True)
     try:
         res = TERM_PACK.install(
             prepared.pack, source_type=prepared.source, source_url=prepared.url,
             registry_id=prepared.registry, conflict_mode=req.conflictMode,
             bound_collection_ids=req.boundCollectionIds,
-            sync_removed=req.syncRemoved,
+            sync_removed=req.syncRemoved, expected_revision=prepared.revision,
         )
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     pending = db.list_unindexed_paper_ids(limit=2000)
     if pending:
         index_queue.index_queue.enqueue_many(pending)
-    return {**res, "bootstrap": db.get_bootstrap_data()}
+    return {**res, "bootstrap": db.get_bootstrap_data(terms_mode=_terms_mode(request, termsMode))}
 
 
 @router.get("/{pack_id}/snapshots")
@@ -395,7 +438,7 @@ def list_pack_snapshots_endpoint(pack_id: str):
 
 
 @router.post("/{pack_id}/rollback")
-def rollback_pack_endpoint(pack_id: str, req: PackRollbackReq):
+def rollback_pack_endpoint(pack_id: str, req: PackRollbackReq, request: Request, termsMode: str | None = None):
     try:
         res = db.rollback_term_pack(pack_id, req.snapshotId)
     except ValueError as exc:
@@ -403,4 +446,4 @@ def rollback_pack_endpoint(pack_id: str, req: PackRollbackReq):
     pending = db.list_unindexed_paper_ids(limit=2000)
     if pending:
         index_queue.index_queue.enqueue_many(pending)
-    return {**res, "bootstrap": db.get_bootstrap_data()}
+    return {**res, "bootstrap": db.get_bootstrap_data(terms_mode=_terms_mode(request, termsMode))}

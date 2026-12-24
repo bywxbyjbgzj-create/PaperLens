@@ -7,7 +7,7 @@
     "mechanical"
   ],
   "domain": "mechanical",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "languages": [
     "en",
     "zh-CN"
@@ -143,8 +143,116 @@
           "license": "CC-BY-4.0"
         }
       ]
+    },
+    {
+      "id": "pl-mechanical-extra-stress",
+      "termEn": "Stress",
+      "termZh": "应力",
+      "briefDef": "材料内部单位面积上抵抗外力作用的内力分布强度。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Stress",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-mechanical-extra-strain",
+      "termEn": "Strain",
+      "termZh": "应变",
+      "briefDef": "材料在受力后产生的相对变形量，常用长度变化率等表示。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Strain",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-mechanical-extra-modulusofelasticity",
+      "termEn": "Modulus of Elasticity",
+      "termZh": "弹性模量",
+      "briefDef": "描述材料在弹性范围内应力与应变成正比关系的比例系数。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ModulusOfElasticity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-mechanical-extra-poissonratio",
+      "termEn": "Poisson Ratio",
+      "termZh": "泊松比",
+      "briefDef": "材料受单向拉伸或压缩时横向应变与轴向应变之比的绝对值。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/PoissonRatio",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-mechanical-extra-momentofinertia",
+      "termEn": "Moment of Inertia",
+      "termZh": "转动惯量",
+      "briefDef": "衡量刚体绕给定轴转动惯性大小的量，等于各质元质量乘以到轴距离平方之和。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MomentOfInertia",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-mechanical-extra-massflowrate",
+      "termEn": "Mass Flow Rate",
+      "termZh": "质量流量",
+      "briefDef": "单位时间内通过给定截面的流体质量。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/MassFlowRate",
+          "license": "CC-BY-4.0"
+        }
+      ]
     }
   ],
   "author": "PaperLens · QUDT",
-  "description": "中英对照 · AI 简释待审核。QUDT 双语标签，部分译名经校订。"
+  "description": "中英对照 · AI 简释待审核。QUDT 英文标签，中文含 AI 补译和校订。"
 }

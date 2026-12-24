@@ -1,0 +1,132 @@
+{
+  "id": "pl-materials-extra",
+  "name": "材料物性（试用）",
+  "schemaVersion": 2,
+  "type": "term-pack",
+  "categories": [
+    "materials"
+  ],
+  "domain": "materials",
+  "version": "0.2.0",
+  "languages": [
+    "en",
+    "zh-CN"
+  ],
+  "licensing": {
+    "license": "CC-BY-4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "attribution": "QUDT v3.5.5 · QUDT.org (Ralph Hodgson, Steve Ray) · https://raw.githubusercontent.com/qudt/qudt-public-repo/v3.5.5/src/main/rdf/vocab/quantitykinds/VOCAB_QUDT-QUANTITY-KINDS-ALL.ttl · CC BY 4.0 · 选编原库英文标签，自编中文简释。非官方版本。 中文译名经补译或校订，简释为 AI 草稿。"
+  },
+  "terms": [
+    {
+      "id": "pl-materials-extra-density",
+      "termEn": "Density",
+      "termZh": "密度",
+      "briefDef": "单位体积物质所含的质量，用于表征物质或材料内部质量分布的致密程度。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Density",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-materials-extra-bulkmodulus",
+      "termEn": "Bulk Modulus",
+      "termZh": "体积模量",
+      "briefDef": "材料在均匀压缩下压强增量与体积相对减小量之比，反映其抵抗压缩的能力。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/BulkModulus",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-materials-extra-shearmodulus",
+      "termEn": "Shear Modulus",
+      "termZh": "剪切模量",
+      "briefDef": "材料在弹性范围内剪切应力与剪切应变之比，反映材料抵抗剪切变形的能力。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ShearModulus",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-materials-extra-volumefraction",
+      "termEn": "Volume Fraction",
+      "termZh": "体积分数",
+      "briefDef": "混合物中某组分的体积与混合前各组分总体积之比，常用于描述材料组成。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/VolumeFraction",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-materials-extra-thermalexpansioncoefficient",
+      "termEn": "Thermal Expansion Coefficient",
+      "termZh": "热膨胀系数",
+      "briefDef": "描述材料温度每升高单位幅度时长度或体积相对变化程度的物性参数。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/ThermalExpansionCoefficient",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    },
+    {
+      "id": "pl-materials-extra-resistivity",
+      "termEn": "Resistivity",
+      "termZh": "电阻率",
+      "briefDef": "材料对电流通过所呈现的固有阻力参数，数值上等于电场强度与电流密度之比。",
+      "aliases": [],
+      "isAiGenerated": true,
+      "verification": {
+        "status": "ai_draft"
+      },
+      "sources": [
+        {
+          "title": "QUDT v3.5.5",
+          "url": "http://qudt.org/vocab/quantitykind/Resistivity",
+          "license": "CC-BY-4.0"
+        }
+      ]
+    }
+  ],
+  "author": "PaperLens · QUDT",
+  "description": "中英对照 · AI 简释待审核。QUDT 英文标签，中文含 AI 补译和校订。"
+}

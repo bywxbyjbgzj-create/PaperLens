@@ -13,6 +13,8 @@
     "categories": { "$ref": "#/$defs/strings" },
     "languages": { "$ref": "#/$defs/strings" },
     "tags": { "$ref": "#/$defs/strings" },
+    "description": { "type": "string" },
+    "author": { "type": "string" },
     "publisher": {
       "type": "object",
       "properties": { "id": { "type": "string" }, "name": { "type": "string" } }
@@ -31,9 +33,13 @@
         "license": { "type": "string" },
         "attribution": { "type": "string" },
         "copyrightHolder": { "type": "string" },
-        "licenseUrl": { "type": "string" }
+        "licenseUrl": { "type": "string" },
+        "modifications": { "type": "string" },
+        "notice": { "type": "string" }
       }
     },
+    "quality": { "type": "object" },
+    "shard": { "type": "object" },
     "main": false,
     "entrypoint": false,
     "scripts": false,
@@ -43,14 +49,17 @@
       "minItems": 1,
       "items": {
         "type": "object",
-        "required": ["id", "termEn", "briefDef"],
+        "required": ["id", "termEn"],
         "properties": {
           "id": { "$ref": "#/$defs/id" },
+          "conceptId": { "$ref": "#/$defs/id" },
+          "entryLevel": { "enum": ["basic", "enhanced", "curated"] },
           "termEn": { "$ref": "#/$defs/text" },
           "termZh": { "type": "string" },
           "aliases": { "$ref": "#/$defs/strings" },
-          "briefDef": { "$ref": "#/$defs/text" },
+          "briefDef": { "type": "string" },
           "detailDef": { "type": "string" },
+          "domain": { "type": "string" },
           "formula": { "type": "string" },
           "relatedTerms": { "$ref": "#/$defs/strings" },
           "matching": {
@@ -66,22 +75,100 @@
             }
           },
           "verification": { "type": "object" },
+          "provenance": {
+            "type": "object",
+            "properties": {
+              "translation": { "$ref": "#/$defs/fieldProvenance" },
+              "definition": { "$ref": "#/$defs/fieldProvenance" },
+              "regionLabels": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["locale", "text"],
+                  "properties": {
+                    "locale": { "$ref": "#/$defs/text" },
+                    "text": { "$ref": "#/$defs/text" },
+                    "sourceRef": { "type": "integer", "minimum": 0 }
+                  }
+                }
+              }
+            }
+          },
           "sources": {
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "title": { "type": "string" },
+                "name": { "type": "string" },
                 "url": { "type": "string" },
                 "doi": { "type": "string" },
                 "license": { "type": "string" }
               }
             }
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": { "not": { "required": ["entryLevel"] } },
+            "then": {
+              "required": ["briefDef"],
+              "properties": { "briefDef": { "$ref": "#/$defs/text" } }
+            }
+          },
+          {
+            "if": {
+              "required": ["entryLevel"],
+              "properties": { "entryLevel": { "const": "basic" } }
+            },
+            "then": {
+              "required": ["termZh"],
+              "properties": {
+                "termZh": { "$ref": "#/$defs/text" },
+                "briefDef": { "$ref": "#/$defs/text" }
+              }
+            }
+          },
+          {
+            "if": {
+              "required": ["entryLevel"],
+              "properties": { "entryLevel": { "enum": ["enhanced", "curated"] } }
+            },
+            "then": {
+              "required": ["termZh", "briefDef"],
+              "properties": {
+                "termZh": { "$ref": "#/$defs/text" },
+                "briefDef": { "$ref": "#/$defs/text" }
+              }
+            }
+          }
+        ]
       }
     }
   },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "terms": {
+            "contains": {
+              "required": ["entryLevel"],
+              "properties": { "entryLevel": { "const": "basic" } }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": ["compatibility"],
+        "properties": {
+          "compatibility": {
+            "type": "object",
+            "required": ["minAppVersion"]
+          }
+        }
+      }
+    }
+  ],
   "$defs": {
     "text": { "type": "string", "pattern": "\\S" },
     "strings": { "type": "array", "items": { "type": "string" } },
@@ -89,6 +176,18 @@
       "type": "string", "minLength": 1, "maxLength": 160,
       "pattern": "^[\\w.-][\\w. -]*$",
       "not": { "enum": [".", "..", "personal", "all"] }
+    },
+    "fieldProvenance": {
+      "type": "object",
+      "required": ["method", "review"],
+      "properties": {
+        "method": { "enum": ["source", "crosswalk", "ai", "human", "none", "unknown"] },
+        "review": { "enum": ["unreviewed", "reviewed", "disputed"] },
+        "sourceRef": { "type": "integer", "minimum": 0 },
+        "model": { "type": "string" },
+        "reviewedAt": { "type": "string" },
+        "reviewer": { "type": "string" }
+      }
     }
   }
 }

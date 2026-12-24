@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, BookOpen, ChevronLeft, ChevronRight, ExternalLink, Search } from 'lucide-react'
+import { api } from '../../api/client'
 import { useI18n } from '../../i18n'
 import type { Collection, PackPreview, TermPack } from '../../types'
 import { getCollectionPath } from '../../utils/collections'
@@ -54,7 +55,25 @@ export function PackDetail({ preview, installed, collections, activeId, busy, on
   }, [preview])
   const untrusted = ['remote_url', 'local_file', 'folder_gen'].includes(pack.sourceType)
   const rights = pack.license === 'NOASSERTION' ? bi('未声明许可', 'No license declared') : pack.license
+  const totalPackTerms = pack.termCount ?? pack.terms.length
   const sourceCount = pack.terms.filter(t => t.sourceUrl || t.sources?.length).length
+  const isServerPaged = Boolean(preview.summaryOnly && previewId)
+  const [serverPageItems, setServerPageItems] = useState<PackPreview['pack']['terms'] | null>(null)
+  const [serverTotal, setServerTotal] = useState<number>(totalPackTerms)
+  useEffect(() => {
+    if (!isServerPaged || !previewId || (view !== 'terms' && view !== 'sources')) return
+    const ctrl = new AbortController()
+    const mappedFilter = filter === 'new' ? 'missing_only' : filter === 'existing' ? 'conflicts' : 'all'
+    api.getPreviewEntries(previewId, { q: query, filter: mappedFilter, offset: page * pageSize, limit: pageSize }, ctrl.signal)
+      .then(res => {
+        if (!ctrl.signal.aborted) {
+          setServerPageItems(res.items)
+          setServerTotal(res.total)
+        }
+      })
+      .catch(() => { /* keep initial loaded entries on transient error */ })
+    return () => ctrl.abort()
+  }, [isServerPaged, previewId, view, query, filter, page])
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase()
     return pack.terms.map((term, i) => ({ term, i })).filter(({ term, i }) => {
@@ -66,12 +85,26 @@ export function PackDetail({ preview, installed, collections, activeId, busy, on
         term.sourceName, term.domain, ...(term.sources || []).flatMap(s => [s.title, s.name, s.doi])].join(' ').toLowerCase().includes(q)
     })
   }, [pack, filter, conflicts, query])
-  const total = Math.max(1, Math.ceil(matches.length / pageSize))
+  const displayCount = isServerPaged ? serverTotal : matches.length
+  const total = Math.max(1, Math.ceil(displayCount / pageSize))
+  const displayRows = isServerPaged && serverPageItems
+    ? serverPageItems.map((term, i) => ({ term, i: page * pageSize + i }))
+    : matches.slice(page * pageSize, (page + 1) * pageSize)
   return <div className="flex h-full min-h-0 flex-col">
     <div className="market-body flex-1 overflow-y-auto" key={view} ref={scrollArea}>
       <button className="mk-back" onClick={onBack}><ArrowLeft size={14} />{bi('返回', 'Back')}</button>
       <h2 className="mt-3 text-xl font-semibold">{pack.name}</h2>
-      <p className="mk-muted mt-1">{pack.nameEn} {pack.author} · v{pack.version} · {pack.terms.length} {bi('条术语', 'entries')} · {rights}</p>
+      <p className="mk-muted mt-1">
+        {pack.nameEn} {pack.author} · v{pack.version} · {totalPackTerms} {bi('条术语', 'entries')} · {rights}
+        {pack.quality && (
+          <>
+            {' · '}{bi('双语', 'Bilingual')} {Math.round((pack.quality.bilingualRate ?? 0) * 100)}%
+            {' · '}{bi('简释', 'Defs')} {Math.round((pack.quality.briefDefRate ?? 0) * 100)}%
+            {' · '}AI {Math.round((pack.quality.aiRate ?? 0) * 100)}%
+            {' · '}{bi('人工复核', 'Reviewed')} {Math.round((pack.quality.humanReviewedRate ?? 0) * 100)}%
+          </>
+        )}
+      </p>
       {pack.sourceType === 'official' && pack.integrity?.signed && (
         <p className="mk-muted mt-1">
           {bi('已验证官方签名', 'Signature verified')} · {pack.integrity.fromCache
@@ -178,12 +211,13 @@ export function PackDetail({ preview, installed, collections, activeId, busy, on
             <option value="sources">{bi('有来源记录', 'With sources')}</option>
             <option value="reviewed">{bi('已核验', 'Verified')}</option>
           </select>
-          <span className="mk-muted">{matches.length} {bi('条', 'entries')}</span>
+          <span className="mk-muted">{displayCount} {bi('条', 'entries')}</span>
         </div>
-        {matches.slice(page * pageSize, (page + 1) * pageSize).map(({ term: t, i }) =>
+        {displayRows.map(({ term: t, i }) =>
           <article key={i} className="mk-entry">
             <div className="flex flex-wrap items-center gap-2">
-              <strong>{t.termEn}</strong><span>{t.termZh}</span>
+              <strong>{t.termEn}</strong><span>{t.hasTranslation === false ? bi('暂无译名', 'No translation') : t.termZh}</span>
+              {t.entryLevel === 'basic' && <span className="mk-chip">{bi('基础双语', 'Basic')}</span>}
               {previewId && conflicts.has(i) && <span className="mk-chip">{bi('同名', 'Overlap')}</span>}
               {previewId && aliasConflictsByIdx.has(i) && (
                 <span className="mk-chip" title={aliasConflictsByIdx.get(i)?.join('；')}>{bi('别名冲突', 'Alias overlap')}</span>
@@ -196,7 +230,7 @@ export function PackDetail({ preview, installed, collections, activeId, busy, on
             </div>
             {t.aliases.length > 0 && <p className="mk-muted">{t.aliases.join(' · ')}</p>}
             {view === 'terms' && <>
-              <p>{t.briefDef}</p>
+              <p>{t.briefDef || (t.entryLevel === 'basic' ? bi('已有译名，暂无释义', 'Translation available, no definition yet') : '')}</p>
               {(t.detailDef || t.formula || t.relatedTerms?.length) ? <details>
                 <summary>{bi('详细释义', 'Full definition')}</summary>
                 <p>{t.detailDef}</p>{t.formula && <code>{t.formula}</code>}
@@ -211,7 +245,7 @@ export function PackDetail({ preview, installed, collections, activeId, busy, on
             {view === 'sources' && t.sources?.map((s, j) =>
               <div key={j} className="mk-muted"><Source url={s.url} title={s.title || s.name} /> {s.doi} {s.license}</div>)}
           </article>)}
-        {!matches.length && <div className="mk-empty">{bi('没有符合条件的词条', 'No matching entries')}</div>}
+        {!displayRows.length && <div className="mk-empty">{bi('没有符合条件的词条', 'No matching entries')}</div>}
         {total > 1 && <div className="mt-4 flex items-center justify-center gap-3">
           <button className="mk-btn" disabled={!page} onClick={() => turnPage(page - 1)}><ChevronLeft size={14} /></button>
           {page + 1} / {total}
@@ -221,8 +255,8 @@ export function PackDetail({ preview, installed, collections, activeId, busy, on
     </div>
     {previewId && <footer className="mk-footer">
       <span className="mk-muted mr-auto">
-        {bi('本地同名', 'Name matches')} {conflicts.size} / {pack.terms.length}
-        {(preview.aliasConflicts?.length ?? 0) > 0 ? ` · ${bi('别名冲突', 'Alias overlap')} ${preview.aliasConflicts?.length}` : ''}
+        {bi('本地同名', 'Name matches')} {preview.conflictCount ?? conflicts.size} / {totalPackTerms}
+        {(preview.aliasConflictCount ?? preview.aliasConflicts?.length ?? 0) > 0 ? ` · ${bi('别名冲突', 'Alias overlap')} ${preview.aliasConflictCount ?? preview.aliasConflicts?.length}` : ''}
       </span>
       <select className="mk-input" aria-label={bi('冲突处理', 'Conflicts')} value={mode}
         onChange={e => { setMode(e.target.value as Mode); setConfirmed(false) }}>

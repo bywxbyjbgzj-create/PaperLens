@@ -1,8 +1,8 @@
-# PaperLens 1.9.0 · 对应源码与构建 / Corresponding Source
+# PaperLens 1.9.9 · 对应源码与构建 / Corresponding Source
 
-**获取源码**　请在安装包同一下载位置免费下载 `PaperLens-Source-1.9.0.zip`。其中包含本版本项目源文件、构建脚本、锁文件、许可文本及 vendor/ 下两份 PDF 引擎上游源码。安装后也可在设置中点“许可与源码”，打开 resources 目录内的 PaperLens-Source.zip（不重复存放这两份上游压缩包）。获取遇到问题请联系 [Topology](mailto:bywxbyjb13224@gmail.com)。
+**获取源码**　请在安装包同一下载位置免费下载 `PaperLens-Source-1.9.9.zip`。其中包含本版本项目源文件、构建脚本、锁文件、许可文本及 vendor/ 下两份 PDF 引擎上游源码。安装后也可在设置中点“许可与源码”，打开 resources 目录内的 PaperLens-Source.zip（不重复存放这两份上游压缩包）。获取遇到问题请联系 [Topology](mailto:bywxbyjb13224@gmail.com)。
 
-Download **PaperLens-Source-1.9.0.zip** beside the installer at no additional charge. It includes the project, scripts, version records and both PDF sources below. The copy inside the installed resources folder omits only these upstream archives.
+Download **PaperLens-Source-1.9.9.zip** beside the installer at no additional charge. It includes the project, scripts, version records and both PDF sources below. The copy inside the installed resources folder omits only these upstream archives.
 
 | 上游源码 | SHA-256 |
 | --- | --- |

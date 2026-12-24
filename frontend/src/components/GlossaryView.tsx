@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CheckCircle2,
   Download,
@@ -10,10 +10,12 @@ import {
   Plus,
   RotateCcw,
   Search,
+  Star,
   Trash2,
   Upload,
   X,
 } from 'lucide-react'
+import { api } from '../api/client'
 import { useI18n } from '../i18n'
 import type { TermDomain, TermEntry, TermOrigin, TermPack } from '../types'
 import { downloadTextFile, parseCsvRows } from '../utils/termMatcher'
@@ -21,6 +23,8 @@ import { MathText } from './MathText'
 
 interface GlossaryViewProps {
   terms: TermEntry[]
+  termsCount?: number
+  termsRevision?: number
   termPacks?: TermPack[]
   onAddTerm: (entry: Omit<TermEntry, 'id' | 'updatedAt'>) => void
   onUpdateTerm: (entry: TermEntry) => void
@@ -52,6 +56,8 @@ const ORIGIN_LABEL: Record<TermOrigin, { zh: string; en: string; bg: string; fg:
 
 export function GlossaryView({
   terms,
+  termsCount,
+  termsRevision = 0,
   termPacks = [],
   onAddTerm,
   onUpdateTerm,
@@ -68,11 +74,79 @@ export function GlossaryView({
   const [query, setQuery] = useState('')
   const [domainFilter, setDomainFilter] = useState<'all' | TermDomain>('all')
   const [originFilter, setOriginFilter] = useState<'all' | TermOrigin>('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'verified' | 'ai_draft' | 'ignored'>('all')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'verified' | 'ai_draft' | 'ignored' | 'favorited' | 'unmastered' | 'mastered'>('all')
   const [packFilter, setPackFilter] = useState<string>('all')
+  const [serverItems, setServerItems] = useState<TermEntry[]>([])
+  const [serverTotal, setServerTotal] = useState<number | null>(null)
+  const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const pageRequest = useRef<AbortController | null>(null)
+  const [loadingPage, setLoadingPage] = useState(false)
   const [editorOpen, setEditorOpen] = useState(false)
   const [editing, setEditing] = useState<TermEntry | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  const useServerPaging = (termsCount ?? terms.length) > 0 && terms.length === 0 || (termsCount ?? 0) > terms.length || true
+
+  useEffect(() => {
+    if (!useServerPaging) return
+    const ctrl = new AbortController()
+    setNextCursor(null)
+    const timer = window.setTimeout(() => {
+      setLoadingPage(true)
+      api.searchTerms(
+        {
+          q: query,
+          domain: domainFilter,
+          origin: originFilter,
+          status: statusFilter,
+          packId: packFilter,
+          limit: 24,
+        },
+        ctrl.signal,
+      )
+        .then((res) => {
+          if (ctrl.signal.aborted) return
+          setServerItems(res.items)
+          setNextCursor(res.nextCursor)
+          if (typeof res.total === 'number') setServerTotal(res.total)
+          else setServerTotal(null)
+        })
+        .catch(() => {
+          /* preserve previous view on transient abort/error */
+        })
+        .finally(() => {
+          if (!ctrl.signal.aborted) setLoadingPage(false)
+        })
+    }, 35)
+    return () => {
+      pageRequest.current?.abort()
+      window.clearTimeout(timer)
+      ctrl.abort()
+    }
+  }, [useServerPaging, query, domainFilter, originFilter, statusFilter, packFilter, termsRevision])
+
+  const loadMore = () => {
+    if (!nextCursor || loadingPage) return
+    const ctrl = new AbortController()
+    pageRequest.current = ctrl
+    setLoadingPage(true)
+    api.searchTerms({
+      q: query,
+      domain: domainFilter,
+      origin: originFilter,
+      status: statusFilter,
+      packId: packFilter,
+      cursor: nextCursor,
+      limit: 24,
+    }, ctrl.signal)
+      .then((res) => {
+        if (ctrl.signal.aborted) return
+        setServerItems((prev) => [...prev, ...res.items])
+        setNextCursor(res.nextCursor)
+      })
+      .catch(() => {})
+      .finally(() => { if (!ctrl.signal.aborted) setLoadingPage(false) })
+  }
 
   // Form fields
   const [termEn, setTermEn] = useState('')
@@ -82,8 +156,9 @@ export function GlossaryView({
   const [briefDef, setBriefDef] = useState('')
   const [detailDef, setDetailDef] = useState('')
 
-  const domains = useMemo(() => [...new Set([...DOMAINS, ...terms.map(t => t.domain)])], [terms])
+  const domains = useMemo(() => [...new Set([...DOMAINS, ...terms.map(t => t.domain), ...serverItems.map(t => t.domain)])], [terms, serverItems])
   const filteredTerms = useMemo(() => {
+    if (useServerPaging) return serverItems
     const q = query.trim().toLowerCase()
     return terms.filter((t) => {
       if (domainFilter !== 'all' && t.domain !== domainFilter) return false
@@ -110,7 +185,7 @@ export function GlossaryView({
         t.briefDef.toLowerCase().includes(q)
       )
     })
-  }, [terms, domainFilter, originFilter, statusFilter, packFilter, query])
+  }, [useServerPaging, serverItems, terms, domainFilter, originFilter, statusFilter, packFilter, query])
 
   const openCreate = () => {
     setEditing(null)
@@ -240,9 +315,10 @@ export function GlossaryView({
     }
   }
 
-  const l1Count = terms.filter((t) => t.origin === 'l1').length
-  const l2Count = terms.filter((t) => t.origin === 'l2').length
-  const l3Count = terms.filter((t) => t.origin === 'l3').length
+  const displayTotal = termsCount ?? serverTotal ?? terms.length
+  const l1Count = useServerPaging ? displayTotal : terms.filter((t) => t.origin === 'l1').length
+  const l2Count = useServerPaging ? serverItems.filter((t) => t.origin === 'l2').length : terms.filter((t) => t.origin === 'l2').length
+  const l3Count = useServerPaging ? serverItems.filter((t) => t.origin === 'l3').length : terms.filter((t) => t.origin === 'l3').length
 
   return (
     <div className="flex-1 overflow-y-auto p-6" style={{ backgroundColor: 'var(--bg-canvas)' }}>
@@ -340,7 +416,7 @@ export function GlossaryView({
         {/* Clean Stats Row */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {[
-            { label: bi('词库总计', 'Total Terms'), value: terms.length, sub: bi('导入论文自动全量扫描', 'Auto-matched on PDF open') },
+            { label: bi('词库总计', 'Total Terms'), value: displayTotal, sub: bi('服务端分页按需检索', 'Server-paginated lookup') },
             { label: bi('L1 本地核心库', 'L1 Local Glossary'), value: l1Count, sub: bi('离线零成本毫秒命中', 'Offline instant lookup') },
             { label: bi('L2 公开百科缓存', 'L2 Wiki Cache'), value: l2Count, sub: bi('Wikipedia 客观释义', 'Authoritative encyclopedia') },
             { label: bi('L3 AI 语境沉淀', 'L3 AI Context'), value: l3Count, sub: bi('论文新词自动提取', 'Extracted in paper context') },
@@ -424,7 +500,7 @@ export function GlossaryView({
               <select
                 value={statusFilter}
                 onChange={(e) =>
-                  setStatusFilter(e.target.value as 'all' | 'verified' | 'ai_draft' | 'ignored')
+                  setStatusFilter(e.target.value as 'all' | 'verified' | 'ai_draft' | 'ignored' | 'favorited' | 'unmastered' | 'mastered')
                 }
                 className="px-2.5 py-1.5 rounded-xl text-xs outline-none cursor-pointer"
                 style={{
@@ -435,6 +511,9 @@ export function GlossaryView({
               >
                 <option value="all">{bi('全部状态', 'All Status')}</option>
                 <option value="verified">{bi('权威 / 已核验', 'Verified / Authoritative')}</option>
+                <option value="favorited">{bi('已收藏', 'Favorited')}</option>
+                <option value="unmastered">{bi('未掌握', 'Unmastered')}</option>
+                <option value="mastered">{bi('已掌握', 'Mastered')}</option>
                 <option value="ai_draft">{bi('AI 草稿（待核验）', 'AI Draft (Unverified)')}</option>
                 <option value="ignored">{bi('已屏蔽高亮', 'Muted')}</option>
               </select>
@@ -593,6 +672,19 @@ export function GlossaryView({
                     )}
                   </div>
                   <div className="flex items-center gap-1 shrink-0 opacity-80 group-hover:opacity-100">
+                    <button
+                      onClick={() => {
+                        const next = !term.favorited
+                        void api.patchTermLearning(term.id, { favorited: next }).then(() => {
+                          setServerItems((prev) => prev.map((it) => it.id === term.id ? { ...it, favorited: next } : it))
+                        }).catch(() => {})
+                      }}
+                      className="p-1 rounded hover:opacity-80 cursor-pointer"
+                      style={{ color: term.favorited ? 'var(--accent)' : undefined }}
+                      title={term.favorited ? bi('取消收藏', 'Unfavorite') : bi('收藏术语', 'Favorite')}
+                    >
+                      <Star className="w-3.5 h-3.5" fill={term.favorited ? 'currentColor' : 'none'} />
+                    </button>
                     {term.verified === false && onVerifyTerm && (
                       <button
                         onClick={() => onVerifyTerm(term.id)}
@@ -641,6 +733,24 @@ export function GlossaryView({
             )
           })}
         </div>
+        {useServerPaging && (loadingPage || nextCursor || !filteredTerms.length) && (
+          <div className="flex items-center justify-center py-3 text-xs" style={{ color: 'var(--text-muted)' }}>
+            {loadingPage ? (
+              <span>{bi('正在加载…', 'Loading…')}</span>
+            ) : nextCursor ? (
+              <button
+                type="button"
+                onClick={loadMore}
+                className="px-4 py-1.5 rounded-lg font-medium cursor-pointer"
+                style={{ backgroundColor: 'var(--bg-surface)', border: '1px solid var(--border)', color: 'var(--text-primary)' }}
+              >
+                {bi('加载更多词条', 'Load more terms')}
+              </button>
+            ) : (
+              <span>{bi('没有找到匹配的词条', 'No matching terms found')}</span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Add / Edit Term Modal */}

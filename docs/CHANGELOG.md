@@ -4,6 +4,60 @@
 
 ---
 
+## [1.9.9] - 2026-12-24
+
+本版本为纯工程重构与架构减负版本，对外功能与 v1.9.8 完全兼容（`entryLevel: basic` 词包最低兼容版本继续保持 `1.9.8`，`SCHEMA_REVISION` 保持 `1.9.8`），前后端、桌面端锁文件、`FRONTEND_API_VERSION` 与 `update_frontend.ps1` 统一对齐至 `1.9.9`（11 项声明一致性检查）。
+
+- **后端核心无损模块化**：
+  - `backend/app/db.py`（8,043 → 256 行）转为统一兼容门面，业务持久化按领域拆分为 `backend/app/db_parts/` 下 12 个子模块，通过调用期 `_db.<attr>` 保持 monkeypatch 兼容。
+  - `backend/app/main.py`（3,146 → 511 行）转为应用组装壳，请求模型抽离至 `backend/app/schemas.py`，路由按领域拆分为 `backend/app/routers/` 下 8 个独立路由模块并保持原注册优先级与中间件顺序。
+- **前端核心与次一级大组件无损瘦身**：
+  - `frontend/src/App.tsx`（3,327 → 1,716 行）业务逻辑按域抽离至 `frontend/src/hooks/` 下 5 个自定义 Hooks。
+  - `frontend/src/components/SettingsModal.tsx`（2,482 → 287 行）按页签拆分为 `frontend/src/components/settings/` 下 4 个子面板。
+  - `frontend/src/components/LibraryView.tsx`（2,616 → 997 行）拆分为 `frontend/src/components/library/` 下的 `LibrarySidebar`、`LibraryFilterHeader`、`LibraryBatchBar` 与 `LibraryInspector`。
+  - `frontend/src/components/PdfReaderCanvas.tsx`（2,081 → 1,585 行）拆分为 `frontend/src/components/reader/` 下的 `PdfFindBar`、`PdfSnipOverlay`、`ReaderFallbackArticles` 及 `frontend/src/hooks/usePdfSnipCapture.ts`。
+- **协议与文档同步**：
+  - 保留 `BASIC_ENTRY_MIN_APP_VERSION = "1.9.8"` 及既有词包协议约束不变。
+  - 更新 `README.md`、`SOURCE.md`、`docs/使用说明书.md`、`tools/check_versions.py` 校验项及对应单元测试中的当前版本断言。
+
+## [1.9.8] - 2026-12-23
+
+本版本整合 v1.9.1–v1.9.3 的有效改进，并完成大规模双语基础词条架构、本地索引检索、双视图签名目录与 Aho-Corasick 匹配升级。目前处于本地候选版阶段，真实词库人工抽审、人类标注论文评估与独立桌面环境 NSIS GUI 升级仍待补充验收。
+
+- **双语基础词条协议与版本对齐**：
+  - 前后端、锁文件、`FRONTEND_API_VERSION`、`update_frontend.ps1` 与 `tools/check_versions.py` 统一对齐至 `1.9.8`（11 项声明一致性检查）。
+  - 双侧 `term-pack-v2.schema.json` 与 `manifest.py` 新增 `entryLevel`（`basic`/`enhanced`/`curated`）、`conceptId`、`provenance`、`quality` 与 `shard` 字段；`basic` 词条要求 `compatibility.minAppVersion >= 1.9.8` 并拒绝空白、占位或复制英文充当 `briefDef`。
+  - 修复多义词 `compute_pack_diff` / `install_term_pack` 中显式 `id` 回落按 `term_en` 匹配的缺陷；导出 `basic` 词条时不再输出空 `briefDef`；`csv_import.py` 新增 `bilingual_basic` 双语基础导入模式。
+- **双视图签名目录与缓存隔离**：
+  - `catalog.py` 支持旧版 v1.9.0 兼容的根签名目录与可选 `market198` 扩展（独立验签，异常时回退上一有效代并保留警告）。
+  - `pack_cache.py` 保留 `cache/official-packs`（64 文件 / 32 MiB），新增 `cache/indexes`（128 文件 / 64 MiB）与 `cache/batch-staging`（128 文件 / 128 MiB）。
+  - 私有词库工作区完成本地候选批处理（41 份 NAER 开放授权对译表，89,936 个唯一概念、16 个学科组、29 个包分片与 17 个轻量推荐索引，0 AI 翻译，双次构建清单摘要一致；`humanReviewer` 仍为待审）。
+- **大规模本地索引、接口与匹配引擎**：
+  - 新增 `backend/app/term_store.py`（`term_search_keys`、`terms_fts`、`term_catalog_state`、`term_index_assets`、`term_jobs`、`term_learning_state`），移除迁移中破坏外层事务回滚的 `executescript()`；新增 `idx_terms_updated_id` 索引并约束前缀查询窗口。
+  - 新增 `GET /api/terms/search`、`POST /api/terms/batch`、`PATCH /api/terms/{id}/learning`、`GET /api/papers/{id}/glossary`、`GET /api/term-packs/previews/{id}/entries` 与白名单任务接口 `/api/term-packs/jobs`；`/api/bootstrap` 等接口支持 `X-PaperLens-Terms-Mode: summary`。
+  - `term_matcher.py` 默认改用纯 Python Aho-Corasick（保留 `PAPERLENS_MATCHER_ENGINE=legacy` 回退）并支持排版字符与断行连字符偏移映射；`term_coverage.py` 支持基于轻量索引的多包去重收益估算与精确分母统计。
+- **阅读器、术语库与思维导图**：
+  - 术语气泡对 `basic` 词条明确显示「已有译名，暂无释义」，支持按需用户触发「生成解释」、复制中英文及收藏/掌握状态；术语库接入服务端游标分页检索。
+  - 右栏导读区新增可折叠 `PaperGlossarySection` 本篇术语清单；思维导图节点详情新增本地「相关术语」检索（不改动节点原文）。
+- **源码包与工具修复**：
+  - 修复 `tools/release_sources.py::project_files()` 遗漏 `tools/check_versions.py` 的问题，并纳入 `tools/bench_terms.py` 合成基准脚本。
+
+## [1.9.3] - 2026-12-23
+
+- 阅读器与覆盖率分析兼容 PDF 中的非断行连字符、窄不换行空格等排版字符，保留原文及高亮位置。
+- 离线试用包新增材料物性、生理指标与辐射剂量、几何与统计，共 18 条 QUDT 术语。11 个增补包共 132 条，中文译名和释义仍待人工复核。
+
+## [1.9.2] - 2026-12-23
+
+- 术语覆盖明细新增中英文对照、搜索和仅看未覆盖项。
+- 推荐包显示与前序推荐去重后的新增词数，优先展示不重叠的示例。
+
+## [1.9.1] - 2026-12-23
+
+- 修复部分代理网络下官方签名目录无法访问的问题。
+- 阅读器与覆盖率分析支持常见英文复数和连字符变体。另列可能缺失的术语，不计入已知词库命中比例。
+- 8 个离线试用包增至 114 条。新增 48 条来自 AIO 和 QUDT，中文译名与简释为 AI 草稿，旧包可手动预览更新。
+
 ## [1.9.0] - 2026-12-22
 
 - 术语包市场新增论文覆盖率、命中明细、按缺词排序的推荐及安装后重新分析。

@@ -14,6 +14,7 @@ interface CsvImportMapperProps {
     packMeta: Record<string, unknown>
     delimiter: string
     aliasDelimiter: string
+    importMode: 'standard' | 'bilingual_basic'
   }) => void
 }
 
@@ -43,8 +44,10 @@ export function CsvImportMapper({ inspected, csvText, busy, onBack, onSubmit }: 
   const [author, setAuthor] = useState('')
   const [license, setLicense] = useState('')
   const [aliasDelimiter, setAliasDelimiter] = useState('|')
+  const [importMode, setImportMode] = useState<'standard' | 'bilingual_basic'>('standard')
 
-  const canSubmit = Boolean(mapping.termEn && mapping.briefDef) && !busy
+  const requiredFields = importMode === 'bilingual_basic' ? ['termEn', 'termZh'] : ['termEn', 'briefDef']
+  const canSubmit = requiredFields.every((k) => Boolean(mapping[k])) && !busy
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -121,16 +124,43 @@ export function CsvImportMapper({ inspected, csvText, busy, onBack, onSubmit }: 
           </label>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 rounded-xl p-2.5 text-xs" style={{ backgroundColor: 'var(--bg-canvas)', border: '1px solid var(--border)' }}>
+          <span className="font-semibold">{bi('导入模式：', 'Import mode:')}</span>
+          <button
+            type="button"
+            className="mk-btn"
+            aria-pressed={importMode === 'standard'}
+            style={importMode === 'standard' ? { background: 'var(--accent-soft)', color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}
+            onClick={() => setImportMode('standard')}
+          >
+            {bi('标准模式（英文 + 释义）', 'Standard (EN + definition)')}
+          </button>
+          <button
+            type="button"
+            className="mk-btn"
+            aria-pressed={importMode === 'bilingual_basic'}
+            style={importMode === 'bilingual_basic' ? { background: 'var(--accent-soft)', color: 'var(--accent)', borderColor: 'var(--accent)' } : undefined}
+            onClick={() => setImportMode('bilingual_basic')}
+          >
+            {bi('双语基础表（英文 + 中文，可无释义）', 'Bilingual basic (EN + ZH, optional def)')}
+          </button>
+          <span className="mk-muted ml-auto">{bi('上限 5 MiB / 5,000 行，超大表格请分批导入', 'Limit: 5 MiB / 5,000 rows; split larger files')}</span>
+        </div>
+
         <div className="space-y-2">
           <div className="text-xs font-semibold">{bi('字段映射（带 * 为必填）', 'Column Mapping (* required)')}</div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {TARGET_FIELDS.map((field) => (
+            {TARGET_FIELDS.map((field) => {
+              const isReq = requiredFields.includes(field.key)
+              const labelZh = field.key === 'briefDef' && importMode === 'bilingual_basic' ? '简明释义（可选）' : field.key === 'termZh' && importMode === 'bilingual_basic' ? '中文译名 *' : field.zh
+              const labelEn = field.key === 'briefDef' && importMode === 'bilingual_basic' ? 'Brief Definition (opt)' : field.key === 'termZh' && importMode === 'bilingual_basic' ? 'Chinese Name *' : field.en
+              return (
               <label
                 key={field.key}
                 className="flex items-center justify-between gap-2 rounded-lg p-2 text-xs"
                 style={{ backgroundColor: 'var(--bg-canvas)', border: '1px solid var(--border)' }}
               >
-                <span className={field.required ? 'font-semibold' : ''}>{bi(field.zh, field.en)}</span>
+                <span className={isReq ? 'font-semibold' : ''}>{bi(labelZh, labelEn)}</span>
                 <select
                   className="mk-input !max-w-[140px]"
                   value={mapping[field.key] ?? ''}
@@ -149,7 +179,7 @@ export function CsvImportMapper({ inspected, csvText, busy, onBack, onSubmit }: 
                   ))}
                 </select>
               </label>
-            ))}
+            )})}
           </div>
         </div>
 
@@ -186,8 +216,10 @@ export function CsvImportMapper({ inspected, csvText, busy, onBack, onSubmit }: 
 
       <footer className="mk-footer">
         <span className="mk-muted mr-auto">
-          {!mapping.termEn || !mapping.briefDef
-            ? bi('请先映射「英文原词」和「简明释义」列', 'Map both Term (EN) and Brief Definition')
+          {!canSubmit && !busy
+            ? importMode === 'bilingual_basic'
+              ? bi('请先映射「英文原词」和「中文译名」列', 'Map both Term (EN) and Chinese Name')
+              : bi('请先映射「英文原词」和「简明释义」列', 'Map both Term (EN) and Brief Definition')
             : bi('将按 V2 格式校验并在确认前进入预览页', 'Will validate as V2 pack and open preview before install')}
         </span>
         <button className="mk-btn" onClick={onBack}>
@@ -209,6 +241,7 @@ export function CsvImportMapper({ inspected, csvText, busy, onBack, onSubmit }: 
               },
               delimiter: inspected.delimiter,
               aliasDelimiter,
+              importMode,
             })
           }
         >

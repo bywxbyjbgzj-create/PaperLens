@@ -32,6 +32,7 @@ import type {
 import { buildPaperSummaryMarkdown, downloadTextFile } from '../utils/termMatcher'
 import { MathText } from './MathText'
 import { NotesWorkbench, type NoteFocusRequest } from './NotesWorkbench'
+import { PaperGlossarySection } from './PaperGlossarySection'
 import type { TextSelectionState } from './SelectionFloatMenu'
 
 interface SummaryPanelProps {
@@ -859,6 +860,12 @@ export function SummaryPanel({
               </div>
             )}
           </section>
+
+          <PaperGlossarySection
+            paperId={paper.id}
+            onJumpToPage={onJumpToPage}
+            onJumpToTerm={onJumpToTerm}
+          />
         </div>
       ) : (
         <NotesWorkbench
