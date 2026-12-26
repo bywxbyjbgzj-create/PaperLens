@@ -268,8 +268,8 @@ def redact_zotero_config(cfg: dict[str, Any]) -> dict[str, Any]:
 
 
 def _migrate_plaintext_secrets_in_conn(conn: sqlite3.Connection) -> None:
-    """Encrypt legacy plaintext API keys at rest when OS DPAPI is available."""
-    if not secret_store.is_dpapi_supported():
+    """Encrypt legacy plaintext API keys at rest when OS secret encryption is available."""
+    if not secret_store.is_encryption_supported():
         return
     rows = conn.execute("SELECT id, type, api_key FROM model_providers").fetchall()
     for r in rows:

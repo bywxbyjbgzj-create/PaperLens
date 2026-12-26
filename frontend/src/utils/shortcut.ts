@@ -1,5 +1,22 @@
 const MODIFIER_KEYS = new Set(['Control', 'Alt', 'Shift', 'Meta', 'AltGraph'])
 
+const CODE_TO_KEY: Record<string, string> = {
+  Minus: '-',
+  Equal: '=',
+  Slash: '/',
+  BracketLeft: '[',
+  BracketRight: ']',
+}
+
+function keyFromCode(code: string | undefined): string | null {
+  if (!code) return null
+  const keyMatch = /^Key([A-Z])$/.exec(code)
+  if (keyMatch) return keyMatch[1]
+  const digitMatch = /^Digit([0-9])$/.exec(code)
+  if (digitMatch) return digitMatch[1]
+  return CODE_TO_KEY[code] ?? null
+}
+
 export function formatShortcutEvent(e: KeyboardEvent, allowBareKey = false): string | null {
   if (MODIFIER_KEYS.has(e.key)) return null
 
@@ -9,7 +26,7 @@ export function formatShortcutEvent(e: KeyboardEvent, allowBareKey = false): str
   if (e.shiftKey) parts.push('Shift')
   if (e.metaKey) parts.push('Meta')
 
-  let keyName = e.key
+  let keyName = (e.altKey && keyFromCode(e.code)) || e.key
   if (keyName === '+') keyName = 'Plus'
   else if (keyName === ' ') keyName = 'Space'
   else if (keyName.length === 1) keyName = keyName.toUpperCase()
@@ -61,6 +78,9 @@ export function matchesShortcut(e: KeyboardEvent, combo: string): boolean {
     pressed === 'arrow' + mainKey
   )
     return true
-  if (e.code.toLowerCase() === `key${mainKey}`) return true
+  const code = e.code || ''
+  if (code.toLowerCase() === `key${mainKey}`) return true
+  const codeKey = keyFromCode(code)
+  if (codeKey && codeKey.toLowerCase() === mainKey) return true
   return false
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowUpRight, BookOpenCheck, CornerDownRight, Loader2, X } from 'lucide-react'
 import { api } from '../api/client'
 import { useI18n } from '../i18n'
+import { altKeyLabel, isMacPlatform } from '../utils/platform'
 import type { ActiveXrefHover, XrefKind } from '../types'
 
 interface XrefPreviewCardProps {
@@ -34,6 +35,7 @@ export function XrefPreviewCard({
   onOpenMatchedPaper,
 }: XrefPreviewCardProps) {
   const { bi, isEn } = useI18n()
+  const backHint = isMacPlatform() ? `${altKeyLabel(true)}←` : `${altKeyLabel(false)}+←`
   const [imgLoaded, setImgLoaded] = useState(false)
   const [imgError, setImgError] = useState(false)
 
@@ -124,8 +126,8 @@ export function XrefPreviewCard({
                 color: 'var(--accent)',
               }}
               title={bi(
-                `跳转到第 ${xref.targetPage} 页对应位置（可用 Alt+← 返回）`,
-                `Jump to page ${xref.targetPage} (press Alt+← to return)`,
+                `跳转到第 ${xref.targetPage} 页对应位置（可用 ${backHint} 返回）`,
+                `Jump to page ${xref.targetPage} (press ${backHint} to return)`,
               )}
             >
               <CornerDownRight className="w-3 h-3" />

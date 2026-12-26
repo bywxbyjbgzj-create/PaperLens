@@ -5,7 +5,7 @@
 
 **2.0.0** · 每日数据库备份、恢复与撤销、迁移资料库、按路由查看用量与费用。Ctrl+K 找命令和论文，Ctrl+/ 查看键位。
 
-![Version](https://img.shields.io/badge/version-v2.0.0-c46a4a) ![License](https://img.shields.io/badge/license-AGPL--3.0--only-4f7a65) ![Platform](https://img.shields.io/badge/platform-Windows%20(NSIS)-5b6e82)
+![Version](https://img.shields.io/badge/version-v2.0.0-c46a4a) ![License](https://img.shields.io/badge/license-AGPL--3.0--only-4f7a65) ![Platform](https://img.shields.io/badge/platform-Windows%20(NSIS)%20%7C%20macOS%20(DMG%20arm64%2Fx64)-5b6e82)
 
 [下载 Windows x64 安装包及对应源码](https://github.com/bywxbyjbgzj-create/PaperLens/releases/latest) · [使用说明](docs/使用说明书.md) · [更新日志](docs/CHANGELOG.md)
 
@@ -13,7 +13,7 @@
 
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS + PDF.js (`legacy`) + KaTeX + Bilingual UI (`简体中文` / `English`)
 - **Backend**: Python 3.14 + FastAPI + Uvicorn + PyMuPDF + SQLite (WAL / FTS5) + OpenAI SDK
-- **Desktop**: Electron + PyInstaller + NSIS Installer
+- **Desktop**: Electron + PyInstaller + NSIS Installer (Windows) / DMG (`arm64` & `x64`, macOS)
 
 ---
 
@@ -49,7 +49,7 @@
 - **Per-Task Cloud + Local Hybrid Routing (v1.7.0) / 7 环节混合模型路由**
   - Independently route Summary/Matrix, L3 Term Completion, Selection Translation, Deep Explain, Vision Formula, Smart Classification, and **Mind Map** across cloud OpenAI-compatible APIs (prefix-cache friendly) and local engines including **Ollama** (`/api/tags`) and native **`llama.cpp` / vLLM OpenAI-compatible** endpoints (`/v1/models` probing, inline model chip management, automatic loopback proxy bypass, and local VRAM chunking protection).
 - **API Key Protection & Local-First Privacy (v1.4.1) / 密钥加密与本地安全**
-  - Cloud LLM & Zotero API keys are encrypted at rest via **Windows DPAPI** (`dpapi:v1:`), **never returned in plaintext** over HTTP (`hasApiKey` / `apiKeyMasked` only), Zotero Web API authenticates via `GET /keys/current` header (never in URL), error/log outputs are secret-redacted, and one-click `.zip` backups support optional key stripping (`?stripKeys=true`). See [SECURITY.md](./SECURITY.md).
+  - Cloud LLM & Zotero API keys are encrypted at rest via **Windows DPAPI** (`dpapi:v1:`) on Windows or **macOS Keychain + AES-256-GCM** (`keychain:v1:`) on macOS, **never returned in plaintext** over HTTP (`hasApiKey` / `apiKeyMasked` only), Zotero Web API authenticates via `GET /keys/current` header (never in URL), error/log outputs are secret-redacted, and one-click `.zip` backups support optional key stripping (`?stripKeys=true`). See [SECURITY.md](./SECURITY.md).
 
 ---
 
@@ -60,9 +60,12 @@ PaperLens/
 ├── backend/              # FastAPI local server, PyMuPDF parser, DPAPI secret store, Zotero bridge
 ├── frontend/             # React 19 + PDF.js + KaTeX + zh-CN/en i18n UI
 ├── desktop/              # Electron main process, preload bridge, SHA-256 frontend_override resolver
-├── build_desktop.ps1     # One-click build: frontend + PyInstaller + NSIS installer
-├── update_frontend.ps1   # 2–3s local frontend hot-override with SHA-256 + apiVersion check
-├── start.ps1             # Local dev launcher (FastAPI :8000 + Vite :5173)
+├── build_desktop.ps1     # Windows one-click build: frontend + PyInstaller + NSIS installer
+├── build_desktop.sh      # macOS one-click build: frontend + PyInstaller + DMG (arm64/x64)
+├── update_frontend.ps1   # Windows 2–3s local frontend hot-override with SHA-256 + apiVersion check
+├── update_frontend.sh    # macOS/Linux 2–3s local frontend hot-override with SHA-256 + apiVersion check
+├── start.ps1             # Windows local dev launcher (FastAPI :8000 + Vite :5173)
+├── start.sh              # macOS/Linux local dev launcher (FastAPI :8000 + Vite :5173)
 ├── docs/                 # User manual and changelog
 ├── SECURITY.md           # Local-first & API key encryption architecture
 ├── NOTICE                # Copyright (Topology), Trademark & Commercial License
@@ -102,7 +105,28 @@ When modifying only `frontend/` against a matching `2.0.0` backend:
 ```powershell
 .\build_desktop.ps1
 ```
-The Windows x64 installer is written to `release\PaperLens-Setup-2.0.0.exe`. Close the previous version before upgrading. See [SOURCE.md](SOURCE.md) for prerequisites, pinned dependencies, source archives and release checks.
+The Windows x64 installer is written to `release\PaperLens-Setup-2.0.0.exe`. Close the previous version before upgrading.
+
+### macOS Quick Start & Build (`arm64` / `x64` DMG)
+```bash
+# Dev mode (FastAPI :8000 + Vite :5173)
+./start.sh
+
+# Fast local frontend hot-override (API v2.0.0)
+./update_frontend.sh
+
+# Full macOS DMG build (auto-detects host arch; pass --arch arm64 or --arch x64 to override)
+./build_desktop.sh --arch arm64
+```
+The macOS installer is written to `release/PaperLens-2.0.0-mac-<arch>.dmg` together with `release/PaperLens-Source-2.0.0.zip` and `release/SHA256SUMS-2.0.0-mac-<arch>.txt`.
+
+> **Unsigned / Ad-hoc macOS builds**: If you install a locally built or unsigned DMG without Apple Developer notarization, macOS Gatekeeper may block the first launch. Either allow it in **System Settings → Privacy & Security → Open Anyway**, or run:
+> ```bash
+> xattr -cr /Applications/PaperLens.app
+> ```
+> To enable code signing and notarization during `./build_desktop.sh` or `.github/workflows/release-mac.yml`, set `CSC_LINK`, `CSC_KEY_PASSWORD` (or `APPLE_IDENTITY`), `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, and `APPLE_TEAM_ID`.
+
+See [SOURCE.md](SOURCE.md) for prerequisites, pinned dependencies, source archives and release checks.
 
 More details in [使用说明书.md](./docs/使用说明书.md), [CHANGELOG.md](./docs/CHANGELOG.md), and [SECURITY.md](./SECURITY.md).
 

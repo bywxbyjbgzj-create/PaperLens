@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import sqlite3
+import sys
 import tempfile
 import threading
 from contextlib import closing
@@ -24,14 +25,66 @@ def files(root, backups):
                 yield p
 
 
+_SYNC_KEYWORDS = ("onedrive", "dropbox", "坚果云", "icloud", "mobile documents", "clouddocs")
+# Intentionally omit /var and /private/var because macOS tempfile.gettempdir()
+# lives under /private/var/folders/...
+_POSIX_PROTECTED_ROOTS = (
+    "/System",
+    "/Library",
+    "/Applications",
+    "/usr",
+    "/bin",
+    "/sbin",
+    "/etc",
+    "/private/etc",
+)
+
+
+def _app_bundle_root(path_str: str) -> Path | None:
+    p = Path(path_str).resolve()
+    for candidate in (p, *p.parents):
+        if candidate.name.lower().endswith(".app"):
+            return candidate
+    return None
+
+
+def _is_protected_dir(target: Path) -> bool:
+    for key in ("SystemRoot", "ProgramFiles", "ProgramFiles(x86)", "PAPERLENS_INSTALL_DIR"):
+        val = os.getenv(key)
+        if not val:
+            continue
+        root = Path(val).resolve()
+        if target.is_relative_to(root):
+            return True
+        if key == "PAPERLENS_INSTALL_DIR":
+            bundle = _app_bundle_root(val)
+            if bundle is not None and target.is_relative_to(bundle):
+                return True
+    if os.name != "nt" or sys.platform == "darwin":
+        norm_target = str(target).replace("\\", "/")
+        for raw in _POSIX_PROTECTED_ROOTS:
+            if norm_target == raw or norm_target.startswith(raw + "/"):
+                return True
+            if os.name != "nt":
+                try:
+                    if target.is_relative_to(Path(raw).resolve()):
+                        return True
+                except OSError:
+                    pass
+    return False
+
+
+def _has_sync_warning(target_str: str) -> bool:
+    lower = target_str.lower()
+    return target_str.startswith("\\") or any(k in lower for k in _SYNC_KEYWORDS)
+
+
 def check(target, includeBackups=False):
     root = db.DB_PATH.parent.resolve()
     t = Path(target).resolve(strict=True)
     require(Path(target).is_absolute() and t.is_dir() and t.parent!=t and not t.is_relative_to(root)
             and not root.is_relative_to(t), "Invalid or nested directory")
-    for key in ["SystemRoot","ProgramFiles","ProgramFiles(x86)","PAPERLENS_INSTALL_DIR"]:
-        if os.getenv(key):
-            require(not t.is_relative_to(Path(os.environ[key]).resolve()), "Protected directory")
+    require(not _is_protected_dir(t), "Protected directory")
     require(not (t/"pending_restore.json").exists(), "Pending restore")
     require(os.name!="nt" or len(str(t))<220,"Path too long")
     mode = "switch" if any(t.iterdir()) else "migrate"
@@ -44,7 +97,7 @@ def check(target, includeBackups=False):
     free = shutil.disk_usage(t).free
     require(free>=size*1.1,f"Required {size*1.1}, free {free}")
     return dict(target=str(t), mode=mode, required=size, free=free,
-                warning=str(t).startswith("\\") or any(k in str(t).lower() for k in ["onedrive","dropbox","坚果云","icloud"]))
+                warning=_has_sync_warning(str(t)))
 
 
 def worker(info, backups):

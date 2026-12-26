@@ -6,6 +6,13 @@ const http = require('http')
 const net = require('net')
 const path = require('path')
 const { resolveStaticDir: resolveStaticDirWithOverride } = require('./static_resolver')
+const {
+  isDangerousOpenTarget,
+  getInstallDir,
+  getProtectedDataDirRoots,
+  resolveWindowIcon,
+  buildMacMenuTemplate,
+} = require('./platform_helpers')
 
 const REPO_ROOT = path.resolve(__dirname, '..')
 const DEV_BACKEND_PYTHON = path.join(
@@ -193,10 +200,6 @@ function findFreePort(preferred = 0) {
 }
 
 const MAX_LOG_BYTES = 5 * 1024 * 1024
-const DANGEROUS_OPEN_EXTENSIONS = new Set([
-  '.exe', '.bat', '.cmd', '.ps1', '.vbs', '.js', '.mjs', '.cjs',
-  '.msi', '.scr', '.com', '.hta', '.pif', '.reg', '.wsf', '.wsh',
-])
 
 function redactLogText(input) {
   return String(input ?? '')
@@ -277,7 +280,7 @@ function startBackend(dataDir, staticInfo, port) {
     PAPERLENS_CATALOG_KEY: 'bye6mk6J3Shqt0Sdhj/aX14yoje1gOmD4vaaR+uypKo=',
     ...process.env,
     PAPERLENS_DATA_DIR: dataDir,
-    PAPERLENS_INSTALL_DIR: path.dirname(process.resourcesPath),
+    PAPERLENS_INSTALL_DIR: getInstallDir(process.platform, process.resourcesPath),
     PAPERLENS_STATIC_DIR: staticDir,
     PAPERLENS_STATIC_SOURCE: staticSource,
     PAPERLENS_OVERRIDE_BUILT_AT: overrideBuiltAt,
@@ -318,8 +321,9 @@ function startBackend(dataDir, staticInfo, port) {
 }
 
 function stopBackend() {
-  if (!backendProc || backendProc.killed) return
-  const pid = backendProc.pid
+  const child = backendProc
+  if (!child || child.killed) return
+  const pid = child.pid
   backendProc = null
   if (!pid) return
   try {
@@ -327,11 +331,38 @@ function stopBackend() {
       execSync(`taskkill /pid ${pid} /t /f`, { stdio: 'ignore' })
     } else {
       process.kill(pid, 'SIGTERM')
+      const fallbackTimer = setTimeout(() => {
+        if (child.exitCode !== null || child.signalCode !== null) return
+        try {
+          process.kill(pid, 0)
+          process.kill(pid, 'SIGKILL')
+        } catch (err) {
+          if (!err || err.code !== 'ESRCH') {
+            writeLog(`stopBackend SIGKILL failed (pid=${pid}): ${err instanceof Error ? err.message : String(err)}`)
+          }
+        }
+      }, 1500)
+      child.once('exit', () => clearTimeout(fallbackTimer))
+      fallbackTimer.unref?.()
     }
   } catch (err) {
-    writeLog(`stopBackend failed (pid=${pid}): ${err instanceof Error ? err.message : String(err)}`)
+    if (!err || err.code !== 'ESRCH') {
+      writeLog(`stopBackend failed (pid=${pid}): ${err instanceof Error ? err.message : String(err)}`)
+    }
   }
 }
+
+function handleTerminationSignal() {
+  if (!isQuitting) {
+    isQuitting = true
+    stopBackend()
+    logStream?.end()
+  }
+  app.exit(0)
+}
+
+process.once('SIGINT', handleTerminationSignal)
+process.once('SIGTERM', handleTerminationSignal)
 
 function loadWindowState() {
   const defaults = { width: 1380, height: 880, isMaximized: false }
@@ -369,7 +400,8 @@ function saveWindowState(win) {
 
 async function createMainWindow(port) {
   const state = loadWindowState()
-  const iconPath = path.join(__dirname, 'assets', 'icon.ico')
+  const assetsDir = path.join(__dirname, 'assets')
+  const iconPath = resolveWindowIcon(assetsDir, process.platform)
   const bg = nativeTheme.shouldUseDarkColors ? '#191816' : '#FAF9F5'
 
   const win = new BrowserWindow({
@@ -392,7 +424,35 @@ async function createMainWindow(port) {
     },
   })
 
-  Menu.setApplicationMenu(null)
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(
+      Menu.buildFromTemplate(
+        buildMacMenuTemplate(app.name || 'PaperLens', {
+          onOpenDocs: () => {
+            const docs = resolveDocsPath()
+            if (docs) {
+              void shell.openPath(docs)
+            } else if (activeDataDir) {
+              void shell.openPath(activeDataDir)
+            }
+          },
+          onOpenDataDir: () => {
+            if (activeDataDir) {
+              void shell.openPath(activeDataDir)
+            }
+          },
+        }),
+      ),
+    )
+    if (!app.isPackaged && app.dock) {
+      const dockIconPath = path.join(assetsDir, 'icon.png')
+      if (fs.existsSync(dockIconPath)) {
+        app.dock.setIcon(dockIconPath)
+      }
+    }
+  } else {
+    Menu.setApplicationMenu(null)
+  }
 
   if (state.isMaximized) {
     win.maximize()
@@ -554,7 +614,13 @@ function registerIpcHandlers() {
       const rel = path.relative(a,b)
       return !path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..'+path.sep)
     }
-    const forbidden=[current,path.dirname(process.resourcesPath),process.env.SystemRoot,process.env.ProgramFiles,process.env['ProgramFiles(x86)']]
+    const forbidden = [
+      current,
+      ...getProtectedDataDirRoots(process.platform, {
+        resourcesPath: process.resourcesPath,
+        env: process.env,
+      }),
+    ]
     if (inside(dest,current) || forbidden.some(p=>p && inside(p,dest)) ||
         (process.platform==='win32' && dest.length>=220) ||
         !fs.lstatSync(path.join(dest,'paperlens.db')).isFile() ||
@@ -609,12 +675,9 @@ function registerIpcHandlers() {
       writeLog(`Rejected shell:openPath outside activeDataDir: ${realTarget}`)
       return
     }
-    if (stat.isFile()) {
-      const ext = path.extname(realTarget).toLowerCase()
-      if (DANGEROUS_OPEN_EXTENSIONS.has(ext)) {
-        writeLog(`Rejected shell:openPath for dangerous extension (${ext}): ${realTarget}`)
-        return
-      }
+    if (isDangerousOpenTarget(realTarget, stat.isDirectory(), process.platform)) {
+      writeLog(`Rejected shell:openPath for dangerous target: ${realTarget}`)
+      return
     }
     const errMsg = await shell.openPath(realTarget)
     if (errMsg) {
@@ -638,6 +701,7 @@ function registerIpcHandlers() {
 
   ipcMain.handle('desktop:getInfo', () => ({
     version: app.getVersion(),
+    platform: process.platform,
     dataDir: activeDataDir,
     docsPath: resolveDocsPath(),
     staticSource: activeStaticInfo.source,
@@ -689,6 +753,13 @@ app.whenReady().then(async () => {
     dialog.showErrorBox('PaperLens 启动失败', `${msg}\n\n数据目录：${activeDataDir}`)
     stopBackend()
     app.quit()
+  }
+})
+
+app.on('activate', () => {
+  if (!isQuitting && activePort) {
+    if (BrowserWindow.getAllWindows().length === 0) void createMainWindow(activePort)
+    else mainWindow?.show()
   }
 })
 

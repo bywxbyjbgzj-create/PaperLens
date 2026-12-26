@@ -116,6 +116,33 @@ CHECKS: list[tuple[str, str, Callable[[], str]]] = [
             "banner text '(API vX.Y.Z)'",
         ),
     ),
+    (
+        "update_frontend.sh apiVersion",
+        "update_frontend.sh",
+        lambda: _extract_regex(
+            "update_frontend.sh",
+            r'^\s*apiVersion\s*=\s*["\']([^"\']+)["\']',
+            "apiVersion",
+        ),
+    ),
+    (
+        "update_frontend.sh appVersion",
+        "update_frontend.sh",
+        lambda: _extract_regex(
+            "update_frontend.sh",
+            r'^\s*appVersion\s*=\s*["\']([^"\']+)["\']',
+            "appVersion",
+        ),
+    ),
+    (
+        "update_frontend.sh banner",
+        "update_frontend.sh",
+        lambda: _extract_regex(
+            "update_frontend.sh",
+            r'\(API\s+v([^)\s]+)\)',
+            "banner text '(API vX.Y.Z)'",
+        ),
+    ),
 ]
 
 

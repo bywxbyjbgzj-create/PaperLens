@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import sqlite3
+import sys
 import tempfile
 import uuid
 import zipfile
@@ -66,7 +67,8 @@ def system_info():
         "pdfDir": str(PDF_DIR),
         "staticSource": static_source,
         "overrideBuiltAt": override_built_at,
-        "secretEncryption": "dpapi" if secret_store.is_dpapi_supported() else "none",
+        "secretEncryption": secret_store.get_encryption_backend(),
+        "platform": sys.platform,
     }
 
 
@@ -182,10 +184,30 @@ def write_prefs(payload: dict[str,str]):
     return backups.save("ui_prefs",{k:v for k,v in payload.items() if k.startswith("pl_")})
 
 
+def _same_volume(path_a: Path, path_b: Path) -> bool:
+    if os.name == "nt":
+        return path_a.drive.lower() == path_b.drive.lower()
+
+    def _dev_of(path: Path) -> int | None:
+        cur = path
+        while True:
+            try:
+                return os.stat(cur).st_dev
+            except OSError:
+                parent = cur.parent
+                if parent == cur:
+                    return None
+                cur = parent
+
+    dev_a = _dev_of(path_a)
+    dev_b = _dev_of(path_b)
+    return dev_a is not None and dev_b is not None and dev_a == dev_b
+
+
 @router.get("/api/system/backup/config")
 def get_backup():
     cfg = backups.config()
-    return dict(cfg,undo=bool(restore.history()),sameDrive=backups.directory(cfg).drive.lower()==db.DB_PATH.drive.lower(),
+    return dict(cfg,undo=bool(restore.history()),sameDrive=_same_volume(backups.directory(cfg),db.DB_PATH),
                 size=db.DB_PATH.stat().st_size+sum(p.stat().st_size for p in dirs.files(db.DB_PATH.parent.resolve(),True)))
 
 

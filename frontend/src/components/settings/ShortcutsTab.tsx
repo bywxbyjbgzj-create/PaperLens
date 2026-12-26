@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { actions, conflict, keys, preset } from '../../shortcuts/registry'
 import { saveKeys } from '../../shortcuts/store'
 import { formatShortcutEvent } from '../../utils/shortcut'
+import { formatShortcutLabel, formatShortcutList } from '../../utils/platform'
 import { useI18n } from '../../i18n'
 
 export function ShortcutsTab({ readOnly = false }: { readOnly?: boolean }) {
@@ -16,15 +17,16 @@ export function ShortcutsTab({ readOnly = false }: { readOnly?: boolean }) {
       const hit = conflict(next, id, key)
       if (!hit) continue
       if (!hit.customizable) {
+        const displayKey = formatShortcutLabel(key)
         setConflictMsg(
           bi(
-            `快捷键冲突：${key} 已被「${hit.zh}」占用（只读动作，无法替换）`,
-            `Shortcut conflict: ${key} is reserved by "${hit.en}" (read-only)`,
+            `快捷键冲突：${displayKey} 已被「${hit.zh}」占用（只读动作，无法替换）`,
+            `Shortcut conflict: ${displayKey} is reserved by "${hit.en}" (read-only)`,
           ),
         )
         return
       }
-      if (!confirm(bi('替换此快捷键？', 'Replace shortcut?') + ' ' + key + ' · ' + bi(hit.zh, hit.en)))
+      if (!confirm(bi('替换此快捷键？', 'Replace shortcut?') + ' ' + formatShortcutLabel(key) + ' · ' + bi(hit.zh, hit.en)))
         return
       next[hit.id] = next[hit.id].filter((k) => k !== key)
     }
@@ -85,7 +87,7 @@ export function ShortcutsTab({ readOnly = false }: { readOnly?: boolean }) {
               <div className="flex gap-2 items-center py-1" key={a.id}>
                 <span className="flex-1">{bi(a.zh, a.en)}</span>
                 {readOnly || !a.customizable ? (
-                  <kbd>{keys[a.id].join(' / ') || '—'}</kbd>
+                  <kbd>{formatShortcutList(keys[a.id]) || '—'}</kbd>
                 ) : (
                   <>
                     {[0, 1].map((i) => {
@@ -115,13 +117,13 @@ export function ShortcutsTab({ readOnly = false }: { readOnly?: boolean }) {
                               void change(a.id, next)
                             }}
                           >
-                            {record === a.id + i ? bi('请按键…', 'Press a key…') : bound || '+'}
+                            {record === a.id + i ? bi('请按键…', 'Press a key…') : bound ? formatShortcutLabel(bound) : '+'}
                           </button>
                           {bound && (
                             <button
                               type="button"
                               title={bi('清除此键位', 'Clear binding')}
-                              aria-label={bi(`清除 ${a.zh} 键位 ${bound}`, `Clear ${a.en} binding ${bound}`)}
+                              aria-label={bi(`清除 ${a.zh} 键位 ${formatShortcutLabel(bound)}`, `Clear ${a.en} binding ${formatShortcutLabel(bound)}`)}
                               className="px-1.5 py-1 text-xs opacity-60 hover:opacity-100 cursor-pointer"
                               onClick={() => {
                                 const next = keys[a.id].filter((_, idx) => idx !== i)
@@ -134,7 +136,7 @@ export function ShortcutsTab({ readOnly = false }: { readOnly?: boolean }) {
                         </span>
                       )
                     })}
-                    <button onClick={() => void change(a.id, a.defaults)}>{bi('重置', 'Reset')}</button>
+                    <button onClick={() => void change(a.id, preset()[a.id])}>{bi('重置', 'Reset')}</button>
                   </>
                 )}
               </div>

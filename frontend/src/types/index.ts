@@ -848,7 +848,8 @@ export interface SystemInfo {
   pdfDir: string
   staticSource?: 'builtin' | 'override'
   overrideBuiltAt?: string | null
-  secretEncryption?: 'dpapi' | 'none'
+  secretEncryption?: 'dpapi' | 'keychain' | 'none'
+  platform?: string
 }
 
 export type MatrixCellSource = 'empty' | 'offline' | 'ai_verified' | 'ai_unverified' | 'manual'

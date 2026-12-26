@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { api, type BootstrapResponse } from '../../api/client'
 import { useI18n } from '../../i18n'
+import { isMacPlatform } from '../../utils/platform'
 import type { ZoteroConfig, ZoteroProbeResult } from '../../types'
 
 interface ZoteroTabProps {
@@ -62,6 +63,7 @@ export function ZoteroTab({
   onToast,
 }: ZoteroTabProps) {
   const { bi } = useI18n()
+  const isMac = isMacPlatform()
   const [probingZotero, setProbingZotero] = useState(false)
   const [syncingZotero, setSyncingZotero] = useState(false)
 
@@ -200,8 +202,12 @@ export function ZoteroTab({
               value={zotDataDir}
               onChange={(e) => setZotDataDir(e.target.value)}
               placeholder={bi(
-                '留空自动探测，或填如 C:\\Users\\<用户名>\\Zotero',
-                'Leave blank to auto-detect, e.g. C:\\Users\\<user>\\Zotero',
+                isMac
+                  ? '留空自动探测，或填如 ~/Zotero'
+                  : '留空自动探测，或填如 C:\\Users\\<用户名>\\Zotero',
+                isMac
+                  ? 'Leave blank to auto-detect, e.g. ~/Zotero'
+                  : 'Leave blank to auto-detect, e.g. C:\\Users\\<user>\\Zotero',
               )}
               className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg font-mono-code outline-none"
               style={{
@@ -359,7 +365,7 @@ export function ZoteroTab({
               >
                 <ShieldCheck className="w-3 h-3" style={{ color: 'var(--status-ok)' }} />
                 <span>
-                  {zotKeyEncrypted ? bi('已加密', 'DPAPI') : bi('已保存', 'Saved')} ·{' '}
+                  {zotKeyEncrypted ? bi('已加密', isMac ? 'Keychain' : 'DPAPI') : bi('已保存', 'Saved')} ·{' '}
                   {zotApiKeyMasked || '••••'}
                 </span>
               </span>

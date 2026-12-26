@@ -1,4 +1,5 @@
 import { matchesShortcut } from '../utils/shortcut.ts'
+import { isMacPlatform } from '../utils/platform.ts'
 export type Bindings = Record<string, string[]>
 type Scope = 'global' | 'reader' | 'library' | 'mindmap'
 function action(scope: Scope, name: string, zh: string, en: string, ...defaults: string[]) {
@@ -37,15 +38,33 @@ export const actions = [
   action('mindmap', 'search', '搜索节点', 'Search nodes', '/'),
   action('mindmap', 'remove', '删除节点', 'Delete node', 'Delete', 'Backspace'),
 ]
-export function preset(universal = false): Bindings {
+export function preset(universal = false, isMac = isMacPlatform()): Bindings {
   const next = Object.fromEntries(actions.map((a) => [a.id, a.defaults]))
-  if (universal)
+  if (isMac) {
+    Object.assign(next, {
+      'global.palette': ['Meta+K', 'Ctrl+K'],
+      'global.help': ['Meta+/', 'Ctrl+/'],
+      'reader.fit': ['Meta+0', 'Ctrl+0'],
+      'reader.zoomIn': universal ? ['Meta+=', 'Ctrl+='] : ['PageUp', 'Meta+='],
+      'reader.zoomOut': universal ? ['Meta+-', 'Ctrl+-'] : ['PageDown', 'Meta+-'],
+      'reader.find': ['Meta+F', 'Ctrl+F'],
+      'reader.back': ['Alt+Left', 'Meta+['],
+      'library.all': ['Meta+A', 'Ctrl+A'],
+      'library.delete': ['Delete', 'Meta+Backspace'],
+    })
+    if (universal)
+      Object.assign(next, {
+        'reader.prev': ['Left', 'PageUp'],
+        'reader.next': ['Right', 'PageDown'],
+      })
+  } else if (universal) {
     Object.assign(next, {
       'reader.prev': ['Left', 'PageUp'],
       'reader.next': ['Right', 'PageDown'],
       'reader.zoomIn': ['Ctrl+='],
       'reader.zoomOut': ['Ctrl+-'],
     })
+  }
   return next
 }
 export function conflict(map: Bindings, id: string, key: string) {

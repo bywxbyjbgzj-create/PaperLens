@@ -8,7 +8,7 @@ import stat
 import tempfile
 import time
 import zipfile
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 
 from .. import db
 from ..extensions.manifest import APP_VERSION, version_number

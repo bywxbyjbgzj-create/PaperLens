@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import asyncio
 import ctypes
-import ctypes.wintypes as wintypes
+import sys
+if sys.platform == "win32":
+    import ctypes.wintypes as wintypes
 import os
 from pathlib import Path
 import socket
-import sys
 import tempfile
 import unittest
 from unittest.mock import patch

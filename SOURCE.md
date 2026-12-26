@@ -53,5 +53,27 @@ backend/requirements-build.txt 在发行源码包中记录本次构建识别的 
 ---
 
 
-测试另装 pytest、jsonschema，指定隔离的 PAPERLENS_DATA_DIR。
-macOS 预留无 .exe 后端入口和 npm run dist:mac。须在 Mac 原生编译后端、验证 Keychain 与权限并签名公证。当前仅交付 Windows。
+## macOS (arm64 & x64) 构建
+
+建议使用 macOS 14+（Apple Silicon）或 macOS 15 Intel（x64）、Python 3.14、Node.js 24。在解压的源码根目录执行以下命令（或使用 GitHub Actions 工作流 `.github/workflows/release-mac.yml` 手动触发 / 推送 `v*` 标签构建）：
+
+```bash
+python3 -m venv backend/.venv
+backend/.venv/bin/python -m pip install --upgrade pip
+if [ -f backend/requirements-build.txt ]; then
+  backend/.venv/bin/python -m pip install -r backend/requirements.txt -r backend/requirements-build.txt
+else
+  backend/.venv/bin/python -m pip install -r backend/requirements.txt pymupdf==2.2 pyinstaller pytest
+fi
+npm ci --prefix frontend
+npm ci --prefix desktop
+./build_desktop.sh --arch arm64   # 或 --arch x64
+```
+
+- **前端热更新（API v2.0.0）**：运行 `./update_frontend.sh`（默认写入 `~/Library/Application Support/PaperLens/data/frontend_override`，可用 `--data-dir <path>` 覆盖）。
+- **签名与公证环境变量**：设置 `CSC_LINK` + `CSC_KEY_PASSWORD`（或 `APPLE_IDENTITY`）启用签名；同时设置 `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`、`APPLE_TEAM_ID` 启用 Apple 公证。未提供时脚本自动设置 `CSC_IDENTITY_AUTO_DISCOVERY=false` 生成未签名/ad-hoc DMG。
+- **未签名 DMG 首次启动**：可在 **系统设置 → 隐私与安全性 → 仍要打开** 放行，或执行 `xattr -cr /Applications/PaperLens.app`。
+
+---
+
+测试另装 pytest、jsonschema，指定隔离的 PAPERLENS_DATA_DIR。macOS 无头 CI 环境中可设置 `PAPERLENS_DISABLE_KEYCHAIN=1` 避免钥匙串弹窗。

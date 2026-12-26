@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import sqlite3
+import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -19,11 +20,20 @@ ZOTERO_CLOUD_BASE = "https://api.zotero.org"
 
 
 def _read_zotero_prefs_paths() -> tuple[str | None, str | None]:
-    """Inspect %APPDATA%\\Zotero\\Zotero\\profiles.ini -> prefs.js for custom dataDir & baseAttachmentPath."""
-    appdata = os.environ.get("APPDATA")
-    if not appdata:
-        return None, None
-    zot_root = Path(appdata) / "Zotero" / "Zotero"
+    """Inspect Zotero profiles.ini -> prefs.js for custom dataDir & baseAttachmentPath."""
+    if sys.platform == "win32":
+        appdata = os.environ.get("APPDATA")
+        if not appdata:
+            return None, None
+        zot_root = Path(appdata) / "Zotero" / "Zotero"
+    elif sys.platform == "darwin":
+        candidates = [
+            Path.home() / "Library" / "Application Support" / "Zotero",
+            Path.home() / "Library" / "Application Support" / "Zotero" / "Zotero",
+        ]
+        zot_root = next((c for c in candidates if (c / "profiles.ini").exists()), candidates[0])
+    else:
+        zot_root = Path.home() / ".zotero" / "zotero"
     profiles_ini = zot_root / "profiles.ini"
     if not profiles_ini.exists():
         return None, None
@@ -93,7 +103,20 @@ def _find_sqlite_in_dir(base: str | Path | None) -> Path | None:
 
 
 def _detect_zotero_exe(data_dir: str) -> str | None:
-    candidates: list[Path] = []
+    if sys.platform == "darwin":
+        candidates: list[Path] = [
+            Path("/Applications/Zotero.app"),
+            Path.home() / "Applications" / "Zotero.app",
+        ]
+        if data_dir and data_dir.strip():
+            candidates.append(Path(data_dir) / "Zotero.app")
+        for c in candidates:
+            if c.is_dir():
+                return str(c)
+        return None
+    if sys.platform != "win32":
+        return None
+    candidates = []
     if data_dir and data_dir.strip():
         candidates.extend([
             Path(data_dir) / "Zotero_win-x64" / "zotero.exe",
@@ -115,13 +138,16 @@ def _detect_zotero_exe(data_dir: str) -> str | None:
 def _resolve_candidate_data_dir(configured_dir: str) -> tuple[Path | None, Path | None]:
     """Return (sqlite_path, resolved_data_dir)."""
     prefs_dir, _ = _read_zotero_prefs_paths()
-    user_home = os.environ.get("USERPROFILE", "")
-    search_dirs = [
+    search_dirs: list[str | None] = [
         configured_dir,
         prefs_dir,
-        str(Path(user_home) / "Zotero") if user_home else None,
-        r"D:\Zotero",
+        str(Path.home() / "Zotero"),
     ]
+    if sys.platform == "win32":
+        user_home = os.environ.get("USERPROFILE", "")
+        if user_home:
+            search_dirs.append(str(Path(user_home) / "Zotero"))
+        search_dirs.append(r"D:\Zotero")
     for candidate in search_dirs:
         sqlite_path = _find_sqlite_in_dir(candidate)
         if sqlite_path:
@@ -285,18 +311,19 @@ def _resolve_attachment_path(
     if raw_path:
         rp = raw_path.strip()
         if rp.startswith("storage:"):
-            filename = rp[len("storage:") :].lstrip("/\\")
+            filename = rp[len("storage:") :].lstrip("/\\").replace("\\", "/")
             if filename:
                 cand = storage_dir / filename
                 if cand.is_file():
                     return cand
         elif rp.startswith("attachments:"):
-            rel = rp[len("attachments:") :].lstrip("/\\")
-            for root in (base_att_path, str(data_dir)):
-                if root:
-                    cand = Path(root) / rel
-                    if cand.is_file():
-                        return cand
+            rel = rp[len("attachments:") :].lstrip("/\\").replace("\\", "/")
+            if rel:
+                for root in (base_att_path, str(data_dir)):
+                    if root:
+                        cand = Path(root) / rel
+                        if cand.is_file():
+                            return cand
         else:
             cand = Path(rp)
             if cand.is_file():

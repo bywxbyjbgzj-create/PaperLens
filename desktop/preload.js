@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('paperlensDesktop', {
   isDesktop: true,
+  platform: process.platform,
   development: process.defaultApp || !!process.env.PAPERLENS_DATA_DIR,
   previous: () => ipcRenderer.invoke('desktop:previous'),
   openPrevious: () => ipcRenderer.invoke('desktop:openPrevious'),

@@ -16,6 +16,7 @@ import {
   Undo2,
 } from 'lucide-react'
 import { useI18n } from '../../i18n'
+import { formatShortcutLabel, isMacPlatform } from '../../utils/platform'
 import type { MindmapReadState, MindmapTree } from '../../types'
 import {
   BRANCH_PALETTE,
@@ -92,6 +93,9 @@ export function MindmapCanvas({
   onLayoutReady,
 }: MindmapCanvasProps) {
   const { bi } = useI18n()
+  const isMac = isMacPlatform()
+  const undoHint = isMac ? formatShortcutLabel('Meta+Z', true) : 'Ctrl+Z'
+  const redoHint = isMac ? formatShortcutLabel('Shift+Meta+Z', true) : 'Ctrl+Shift+Z'
   const viewportRef = useRef<HTMLDivElement>(null)
   const [measuredHeights, setMeasuredHeights] = useState<Record<string, number>>({})
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null)
@@ -753,7 +757,7 @@ export function MindmapCanvas({
           type="button"
           disabled={!canUndo}
           onClick={onUndo}
-          title={bi('撤销 (Ctrl+Z)', 'Undo (Ctrl+Z)')}
+          title={bi(`撤销 (${undoHint})`, `Undo (${undoHint})`)}
           className="w-6 h-6 rounded-lg flex items-center justify-center cursor-pointer hover:bg-[var(--bg-hover)] disabled:opacity-30"
         >
           <Undo2 className="w-3.5 h-3.5" />
@@ -762,7 +766,7 @@ export function MindmapCanvas({
           type="button"
           disabled={!canRedo}
           onClick={onRedo}
-          title={bi('重做 (Ctrl+Shift+Z)', 'Redo (Ctrl+Shift+Z)')}
+          title={bi(`重做 (${redoHint})`, `Redo (${redoHint})`)}
           className="w-6 h-6 rounded-lg flex items-center justify-center cursor-pointer hover:bg-[var(--bg-hover)] disabled:opacity-30"
         >
           <Redo2 className="w-3.5 h-3.5" />

@@ -16,6 +16,7 @@ import {
 import { useI18n } from '../i18n'
 import type { HoverTriggerMode, ReaderViewMode } from '../types'
 import { MAX_ZOOM, MIN_ZOOM, ZOOM_PRESETS, ZOOM_STEP } from '../utils/zoom'
+import { altKeyLabel, isMacPlatform, modKeyLabel } from '../utils/platform'
 
 type ToolbarMenuId = 'zoom' | 'mark' | 'view' | 'more'
 
@@ -81,6 +82,10 @@ export function ReaderToolbar({
   onToggleActivePaperDeleteLocked,
 }: ReaderToolbarProps) {
   const { bi } = useI18n()
+  const isMac = isMacPlatform()
+  const mod = modKeyLabel(isMac)
+  const alt = altKeyLabel(isMac)
+  const findHint = isMac ? `${mod}F` : `${mod}+F`
   const barRef = useRef<HTMLDivElement>(null)
   const zoomBtnRef = useRef<HTMLButtonElement>(null)
   const markBtnRef = useRef<HTMLButtonElement>(null)
@@ -221,7 +226,7 @@ export function ReaderToolbar({
       {(
         [
           { id: 'auto', label: bi('自动', 'Auto') },
-          { id: 'alt', label: 'Alt' },
+          { id: 'alt', label: alt },
           { id: 'click', label: bi('点击', 'Click') },
         ] as { id: HoverTriggerMode; label: string }[]
       ).map((m) => {
@@ -359,8 +364,8 @@ export function ReaderToolbar({
                 isUltraCompact ? 'w-4' : 'w-5'
               } h-5 rounded flex items-center justify-center hover:opacity-80 disabled:opacity-30 cursor-pointer shrink-0`}
               title={bi(
-                `缩小 (PgDn / Ctrl+滚轮，最低 ${MIN_ZOOM}%)`,
-                `Zoom out (PgDn / Ctrl+Wheel, min ${MIN_ZOOM}%)`,
+                `缩小 (PgDn / ${mod}+滚轮，最低 ${MIN_ZOOM}%)`,
+                `Zoom out (PgDn / ${mod}+Wheel, min ${MIN_ZOOM}%)`,
               )}
             >
               <Minus className="w-3 h-3" />
@@ -391,8 +396,8 @@ export function ReaderToolbar({
                 isUltraCompact ? 'w-4' : 'w-5'
               } h-5 rounded flex items-center justify-center hover:opacity-80 disabled:opacity-30 cursor-pointer shrink-0`}
               title={bi(
-                `放大 (PgUp / Ctrl+滚轮，最高 ${MAX_ZOOM}%)`,
-                `Zoom in (PgUp / Ctrl+Wheel, max ${MAX_ZOOM}%)`,
+                `放大 (PgUp / ${mod}+滚轮，最高 ${MAX_ZOOM}%)`,
+                `Zoom in (PgUp / ${mod}+Wheel, max ${MAX_ZOOM}%)`,
               )}
             >
               <Plus className="w-3 h-3" />
@@ -403,7 +408,7 @@ export function ReaderToolbar({
           <button
             type="button"
             onClick={onToggleFind}
-            title={bi('文内搜索 (Ctrl+F)', 'Find in paper (Ctrl+F)')}
+            title={bi(`文内搜索 (${findHint})`, `Find in paper (${findHint})`)}
             className={`${
               isUltraCompact ? 'w-[26px]' : 'w-7'
             } h-7 rounded-lg flex items-center justify-center cursor-pointer transition-colors shrink-0`}
@@ -583,7 +588,7 @@ export function ReaderToolbar({
                   className="pt-1.5 text-[10.5px] text-center"
                   style={{ borderTop: '1px solid var(--border-soft)', color: 'var(--text-muted)' }}
                 >
-                  {bi('支持 Ctrl + 滚轮与 PgUp/PgDn', 'Ctrl + Wheel or PgUp/PgDn')}
+                  {bi(`支持 ${mod} + 滚轮与 PgUp/PgDn`, `${mod} + Wheel or PgUp/PgDn`)}
                 </div>
               </>
             )}

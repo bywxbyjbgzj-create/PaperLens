@@ -1,4 +1,5 @@
 import type { MindmapNode, MindmapTree } from '../../types'
+import { altKeyLabel, isMacPlatform } from '../../utils/platform.ts'
 
 type Pair = readonly [string, string]
 
@@ -73,12 +74,18 @@ function displayTitle(node: MindmapNode, english: boolean, mode: 'auto' | 'origi
 // Stored nodes remain the source for editing, undo and persistence.
 export function localizeMindmap(tree: MindmapTree, lang: 'zh-CN' | 'en', mode: 'auto' | 'original' | 'both' = 'auto'): MindmapTree {
   const english = lang === 'en'
+  const snipHint = isMacPlatform() ? `${altKeyLabel(true)}Q` : 'Alt+Q'
   let nodes: MindmapTree['nodes'] | undefined
   for (const node of Object.values(tree.nodes)) {
     if (node.provenance !== 'skeleton' || node.userLocked) continue
     const title = displayTitle(node, english, mode)
-    const summary = node.id === 'n_empty_notes' && emptyHint.includes(node.summary)
-      ? emptyHint[english ? 1 : 0] : node.summary
+    const isDefaultEmptyHint =
+      emptyHint.includes(node.summary) ||
+      emptyHint.some((h) => h.replace('Alt+Q', '⌥Q') === node.summary)
+    const summary =
+      node.id === 'n_empty_notes' && isDefaultEmptyHint
+        ? emptyHint[english ? 1 : 0].replace('Alt+Q', snipHint)
+        : node.summary
     if (title === node.title && summary === node.summary) continue
     nodes ??= { ...tree.nodes }
     nodes[node.id] = { ...node, title, summary }

@@ -78,8 +78,8 @@ def collect_licenses():
     for dist in sorted(metadata.distributions(), key=lambda d: d.name.lower()):
         files = dist.files or []
         if not any("/site-packages/" + str(f).replace(chr(92), "/").lower() + "'" in paths
-                   for f in files if f.suffix in (".py", ".pyd", ".dll")) and dist.name.lower() not in (
-                       "pyinstaller", "pyinstaller-hooks-contrib", "pywin32-ctypes", "pefile", "altgraph"):
+                   for f in files if f.suffix in (".py", ".pyd", ".dll", ".so", ".dylib")) and dist.name.lower() not in (
+                       "pyinstaller", "pyinstaller-hooks-contrib", "pywin32-ctypes", "pefile", "altgraph", "macholib"):
             continue
         requirements.append(f"{dist.name}=={dist.version}")
         include(f"{dist.name} {dist.version}", [dist.locate_file(f) for f in files
@@ -88,28 +88,55 @@ def collect_licenses():
         raise RuntimeError("Unrecognized backend analysis. Inspect distribution licenses manually.")
 
     base = Path(sys.base_prefix)
-    include(f"CPython {sys.version.split()[0]}", [base / "LICENSE_PYTHON.txt", base / "LICENSE.txt"])
-    dlls = {p.name.lower() for p in (ROOT / "backend/dist/paperlens-backend/_internal").glob("*.dll")}
-    for record in sorted((base / "conda-meta").glob("*.json")):
-        info = json.loads(record.read_text("utf-8"))
-        if any(Path(f).name.lower() in dlls for f in info.get("files", [])):
-            include(f"{info['name']} {info['version']} (runtime)",
-                    (base / "pkgs" / record.stem / "info/licenses").rglob("*"))
+    py_license_candidates = [
+        base / "LICENSE_PYTHON.txt",
+        base / "LICENSE.txt",
+        base / "License.txt",
+        Path(sys.prefix) / "LICENSE.txt",
+    ]
+    py_license_files = [p for p in py_license_candidates if p.is_file()]
+    if py_license_files:
+        include(f"CPython {sys.version.split()[0]}", py_license_files)
+    else:
+        sections.append(
+            f"{'=' * 72}\nCPython {sys.version.split()[0]} | PSF License (fallback)\n\n"
+            f"Python Software Foundation License Version 2\n"
+            f"https://docs.python.org/3/license.html\n\n{sys.copyright}"
+        )
+    conda_meta = base / "conda-meta"
+    if conda_meta.is_dir():
+        internal_dir = ROOT / "backend/dist/paperlens-backend/_internal"
+        runtime_libs = {
+            p.name.lower()
+            for ext in ("*.dll", "*.dylib", "*.so", "*.so.*")
+            for p in internal_dir.glob(ext)
+        }
+        for record in sorted(conda_meta.glob("*.json")):
+            info = json.loads(record.read_text("utf-8"))
+            if any(Path(f).name.lower() in runtime_libs for f in info.get("files", [])):
+                include(f"{info['name']} {info['version']} (runtime)",
+                        (base / "pkgs" / record.stem / "info/licenses").rglob("*"))
     (LEGAL / "THIRD-PARTY-LICENSES.txt").write_text("\n\n".join(sections), encoding="utf-8")
     return "\n".join(requirements) + "\n"
 
 
 def project_files():
     patterns = [
-        ".gitignore", ".github/pull_request_template.md", "LICENSE", "LICENSE-MIT-legacy.txt",
+        ".gitignore", ".gitattributes", ".github/pull_request_template.md",
+        ".github/workflows/ci.yml", ".github/workflows/release-mac.yml",
+        "LICENSE", "LICENSE-MIT-legacy.txt",
         "NOTICE", "README.md", "SECURITY.md", "SOURCE.md", "THIRD-PARTY-NOTICES.md",
         "COMMERCIAL.md", "TRADEMARK.md", "CLA.md", "CONTRIBUTING.md",
-        "build_desktop.ps1", "start.ps1", "update_frontend.ps1", "tools/release_sources.py", "tools/check_versions.py", "tools/bench_terms.py",
+        "build_desktop.ps1", "start.ps1", "update_frontend.ps1",
+        "build_desktop.sh", "start.sh", "update_frontend.sh",
+        "tools/release_sources.py", "tools/check_versions.py", "tools/bench_terms.py", "tools/generate_icns.py",
         "docs/assets/v200-*.png", "docs/CHANGELOG.md", "docs/使用说明书.md", "docs/术语包市场2.0.md", "docs/assets/selection-1.6.3.png", "docs/assets/term-market-2.png",
-        "desktop/package*.json", "desktop/main.js", "desktop/preload.js", "desktop/static_resolver.js",
-        "desktop/assets/icon.ico", "desktop/assets/icon.png",
+        "desktop/package*.json", "desktop/main.js", "desktop/preload.js", "desktop/platform_helpers.js", "desktop/static_resolver.js",
+        "desktop/assets/icon.ico", "desktop/assets/icon.png", "desktop/assets/icon.icns",
+        "desktop/build/entitlements.mac.plist", "desktop/tests/desktop.test.mjs",
         "backend/desktop_server.py", "backend/requirements.txt", "backend/app/**/*.py", "backend/app/extensions/*.json",
-        "backend/tests/test_*.py", "frontend/package*.json", "frontend/index.html",
+        "backend/tests/conftest.py", "backend/tests/test_*.py",
+        "frontend/package*.json", "frontend/index.html",
         "frontend/tsconfig.json", "frontend/vite.config.ts", "frontend/src/**/*.ts",
         "frontend/src/components/marketplace/trial/*.json", "frontend/src/**/*.tsx", "frontend/src/**/*.css", "frontend/tests/*.mjs",
         "frontend/public/pdfjs/cmaps/*.bcmap", "frontend/public/pdfjs/**/LICENSE*",

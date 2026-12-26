@@ -162,12 +162,16 @@ export function ProvidersTab({
     setKeyDrafts((prev) => ({ ...prev, [prov.id]: '' }))
     onToast(
       bi(
-        systemInfo?.secretEncryption === 'dpapi'
-          ? 'API Key 已通过本机 DPAPI 加密保存'
-          : 'API Key 已安全保存至本地数据库',
-        systemInfo?.secretEncryption === 'dpapi'
-          ? 'API key encrypted via Windows DPAPI and saved'
-          : 'API key saved locally',
+        systemInfo?.secretEncryption === 'keychain'
+          ? 'API Key 已通过 macOS 钥匙串 (Keychain) 加密保存'
+          : systemInfo?.secretEncryption === 'dpapi'
+            ? 'API Key 已通过本机 DPAPI 加密保存'
+            : 'API Key 已安全保存至本地数据库',
+        systemInfo?.secretEncryption === 'keychain'
+          ? 'API key encrypted via macOS Keychain and saved'
+          : systemInfo?.secretEncryption === 'dpapi'
+            ? 'API key encrypted via Windows DPAPI and saved'
+            : 'API key saved locally',
       ),
     )
   }
@@ -238,15 +242,20 @@ export function ProvidersTab({
         <div className="flex items-center gap-2 min-w-0">
           <ShieldCheck className="w-4 h-4 shrink-0" />
           <span>
-            {systemInfo?.secretEncryption === 'dpapi'
+            {systemInfo?.secretEncryption === 'keychain'
               ? bi(
-                  'API Key 与自定义请求头已启用 Windows DPAPI 本机账户加密存储；接口仅返回脱敏掩码，绝不明文回传前端。',
-                  'API keys and custom request headers are encrypted at rest via Windows DPAPI; backend endpoints only return masked previews.',
+                  'API Key 与自定义请求头已启用 macOS 钥匙串 (Keychain) 加密存储；接口仅返回脱敏掩码，绝不明文回传前端。',
+                  'API keys and custom request headers are encrypted at rest via macOS Keychain; backend endpoints only return masked previews.',
                 )
-              : bi(
-                  '接口已启用全链路脱敏保护，绝不明文回传已保存的 API Key 与自定义请求头值。',
-                  'Backend endpoints redact stored API keys and custom header values, never returning plaintext secrets to the UI.',
-                )}
+              : systemInfo?.secretEncryption === 'dpapi'
+                ? bi(
+                    'API Key 与自定义请求头已启用 Windows DPAPI 本机账户加密存储；接口仅返回脱敏掩码，绝不明文回传前端。',
+                    'API keys and custom request headers are encrypted at rest via Windows DPAPI; backend endpoints only return masked previews.',
+                  )
+                : bi(
+                    '接口已启用全链路脱敏保护，绝不明文回传已保存的 API Key 与自定义请求头值。',
+                    'Backend endpoints redact stored API keys and custom header values, never returning plaintext secrets to the UI.',
+                  )}
           </span>
         </div>
       </div>
@@ -323,8 +332,13 @@ export function ProvidersTab({
                   >
                     <ShieldCheck className="w-3 h-3" style={{ color: 'var(--status-ok)' }} />
                     <span>
-                      {prov.keyEncrypted ? bi('已加密', 'DPAPI') : bi('已保存', 'Saved')} ·{' '}
-                      {prov.apiKeyMasked || '••••'}
+                      {prov.keyEncrypted
+                        ? bi(
+                            '已加密',
+                            systemInfo?.secretEncryption === 'keychain' ? 'Keychain' : 'DPAPI',
+                          )
+                        : bi('已保存', 'Saved')}{' '}
+                      · {prov.apiKeyMasked || '••••'}
                     </span>
                   </span>
                 )}

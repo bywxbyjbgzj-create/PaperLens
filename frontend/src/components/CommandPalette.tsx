@@ -1,6 +1,7 @@
 import { useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react'
 import { command, paperResults, rank, type Command } from '../commands/registry'
 import { keys } from '../shortcuts/registry'
+import { formatShortcutList } from '../utils/platform'
 import { useI18n } from '../i18n'
 import type { Paper } from '../types'
 import { ShortcutsTab } from './settings/ShortcutsTab'
@@ -159,7 +160,7 @@ export function CommandPalette({ mode, close, commands, papers, openPaper, jump 
                 >
                   <span className="truncate">{bi(item.zh, item.en)}</span>
                   <kbd className="shrink-0 text-xs">
-                    {item.ai ? 'AI · Enter' : keys[item.id]?.join(' / ')}
+                    {item.ai ? 'AI · Enter' : formatShortcutList(keys[item.id])}
                   </kbd>
                 </div>
               </div>

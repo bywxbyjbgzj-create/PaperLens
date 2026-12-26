@@ -8,6 +8,7 @@ import { ArrowLeft, Loader2 } from 'lucide-react'
 import { api } from '../api/client'
 import { useOverflowDragPan } from '../hooks/useOverflowDragPan'
 import { useI18n } from '../i18n'
+import { altKeyLabel, isMacPlatform } from '../utils/platform'
 import type {
   ActiveTermHover,
   ActiveXrefHover,
@@ -168,6 +169,7 @@ export function PdfReaderCanvas({
   onJumpBack,
 }: PdfReaderCanvasProps) {
   const { bi } = useI18n()
+  const backHint = isMacPlatform() ? `${altKeyLabel(true)}←` : `${altKeyLabel(false)}+←`
   const pdfSourceUrl = paper.pdfUrl || paper.localPdfUrl
   const matcher = useMemo(
     () => (pdfSourceUrl || terms.length === 0 || terms.length > 5000 ? buildTermMatcher([]) : buildTermMatcher(terms)),
@@ -1560,7 +1562,7 @@ export function PdfReaderCanvas({
             e.stopPropagation()
             onJumpBack()
           }}
-          title="返回跳转前的位置 (快捷键 Alt+←)"
+          title={`返回跳转前的位置 (快捷键 ${backHint})`}
           className="animate-bubble sticky bottom-3 self-start z-40 mt-2 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 cursor-pointer transition-opacity hover:opacity-90"
           style={{
             backgroundColor: 'var(--bg-elevated)',
@@ -1577,7 +1579,7 @@ export function PdfReaderCanvas({
             )}
           </span>
           <span className="text-[10.5px] font-mono-code" style={{ color: 'var(--text-muted)' }}>
-            Alt+←
+            {backHint}
           </span>
         </button>
       )}

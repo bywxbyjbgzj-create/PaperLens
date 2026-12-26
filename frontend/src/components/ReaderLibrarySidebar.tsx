@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react'
 import { useI18n } from '../i18n'
+import { isMacPlatform, modKeyLabel } from '../utils/platform'
 import type { Collection, PageBookmark, Paper, ReadStatus, TocItem } from '../types'
 import { getCollectionPath, paperMatchesCollectionFilter } from '../utils/collections'
 import { CollectionTree } from './CollectionTree'
@@ -95,6 +96,7 @@ export function ReaderLibrarySidebar({
   onJumpToPage,
 }: ReaderLibrarySidebarProps) {
   const { bi, statusLabel } = useI18n()
+  const findHint = isMacPlatform() ? `${modKeyLabel(true)}F` : `${modKeyLabel(false)}+F`
   const [sidebarTab, setSidebarTab] = useState<'library' | 'toc' | 'bookmarks'>('library')
   const [query, setQuery] = useState('')
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
@@ -242,8 +244,8 @@ export function ReaderLibrarySidebar({
               <div>{bi('当前文档暂未检测到目录结构', 'No outline detected in this document')}</div>
               <div className="text-[11px] opacity-80">
                 {bi(
-                  '可在顶部直接点击页码跳转或使用 Ctrl+F 搜索',
-                  'Click the page number above or press Ctrl+F to search',
+                  `可在顶部直接点击页码跳转或使用 ${findHint} 搜索`,
+                  `Click the page number above or press ${findHint} to search`,
                 )}
               </div>
             </div>

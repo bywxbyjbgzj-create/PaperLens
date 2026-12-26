@@ -232,10 +232,20 @@ export function DataTab({en}:{en:boolean}){
         </label>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            {bi(
-              '升级或重装不会覆盖此处数据；密钥默认受本机 DPAPI 加密保护',
-              'Upgrades preserve this folder; keys are protected at rest via Windows DPAPI',
-            )}
+            {systemInfo?.secretEncryption === 'keychain'
+              ? bi(
+                  '升级或重装不会覆盖此处数据；密钥默认受 macOS 钥匙串 (Keychain) 加密保护',
+                  'Upgrades preserve this folder; keys are protected at rest via macOS Keychain',
+                )
+              : systemInfo?.secretEncryption === 'none'
+                ? bi(
+                    '升级或重装不会覆盖此处数据；当前平台未启用系统密钥库加密',
+                    'Upgrades preserve this folder; system keychain encryption is unavailable on this platform',
+                  )
+                : bi(
+                    '升级或重装不会覆盖此处数据；密钥默认受本机 DPAPI 加密保护',
+                    'Upgrades preserve this folder; keys are protected at rest via Windows DPAPI',
+                  )}
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
             <button

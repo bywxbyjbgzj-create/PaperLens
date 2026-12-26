@@ -3,6 +3,7 @@
 export interface PaperLensDesktopBridge {
   isDesktop: boolean
   development?: boolean
+  platform?: string
   previous: () => Promise<string | null>
   openPrevious: () => Promise<{ ok: boolean; error?: string } | string | void>
   setDataDir: (payload: { target: string; mode: 'migrate' | 'switch' }) => Promise<void>
@@ -18,6 +19,7 @@ export interface PaperLensDesktopBridge {
     docsPath: string | null
     staticSource?: 'builtin' | 'override'
     overrideBuiltAt?: string | null
+    platform?: string
   }>
   resetFrontendOverride: () => Promise<{ ok: boolean; error?: string }>
   setNativeTheme: (theme: 'light' | 'dark') => void

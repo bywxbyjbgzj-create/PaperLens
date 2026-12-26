@@ -13,6 +13,7 @@ import {
 import { api, type BootstrapResponse } from '../api/client'
 import type { Collection, Paper } from '../types'
 import { useI18n } from '../i18n'
+import { isMacPlatform } from '../utils/platform'
 import { getCollectionPath } from '../utils/collections'
 import { CollectionPicker } from './CollectionPicker'
 
@@ -539,7 +540,11 @@ export function ImportModal({
                     type="text"
                     value={desktopFolderPath}
                     onChange={(e) => setDesktopFolderPath(e.target.value)}
-                    placeholder="例如 D:\Papers\ImageRestoration"
+                    placeholder={
+                      isMacPlatform()
+                        ? '例如 ~/Papers/ImageRestoration'
+                        : '例如 D:\\Papers\\ImageRestoration'
+                    }
                     className="w-full rounded-lg border px-2.5 py-1.5 font-mono-code text-[12px] outline-none"
                     style={{
                       backgroundColor: 'var(--bg-canvas)',
