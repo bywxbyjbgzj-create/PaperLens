@@ -34,7 +34,7 @@ jobs:
       - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r backend/requirements.txt
+          python -m pip install -r backend/requirements.txt pytest jsonschema
 
       - name: Check version consistency
         run: python -X utf8 tools/check_versions.py
@@ -51,19 +51,10 @@ jobs:
       - name: Run desktop helper tests
         run: node --test desktop/tests/desktop.test.mjs
 
-      - name: Run backend tests (isolated process per file)
-        working-directory: backend
-        run: |
-          $ErrorActionPreference = "Stop"
-          $tests = Get-ChildItem -Path tests -Filter "test_*.py" -File | Sort-Object Name
-          if (-not $tests) { throw "No backend test files found matching tests/test_*.py" }
-          foreach ($t in $tests) {
-            Write-Host "=== Running $($t.Name) ==="
-            python -X utf8 $t.FullName
-            if ($LASTEXITCODE -ne 0) {
-              throw "Backend test failed: $($t.Name) (exit code $LASTEXITCODE)"
-            }
-          }
+      - name: Run backend tests with isolated data directory
+        env:
+          PAPERLENS_DISABLE_KEYCHAIN: "1"
+        run: python -X utf8 -m pytest backend/tests -q
 
       - name: Install frontend dependencies
         working-directory: frontend
@@ -101,7 +92,7 @@ jobs:
       - name: Install backend dependencies
         run: |
           python3 -m pip install --upgrade pip
-          python3 -m pip install -r backend/requirements.txt
+          python3 -m pip install -r backend/requirements.txt pytest jsonschema
 
       - name: Check version consistency
         run: python3 -X utf8 tools/check_versions.py
@@ -115,22 +106,10 @@ jobs:
       - name: Run desktop helper tests
         run: node --test desktop/tests/desktop.test.mjs
 
-      - name: Run backend tests (isolated process per file)
-        working-directory: backend
+      - name: Run backend tests with isolated data directory
         env:
           PAPERLENS_DISABLE_KEYCHAIN: "1"
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          tests=(tests/test_*.py)
-          if [ "${#tests[@]}" -eq 0 ]; then
-            echo "No backend test files found matching tests/test_*.py" >&2
-            exit 1
-          fi
-          for t in "${tests[@]}"; do
-            echo "=== Running $t ==="
-            python3 -X utf8 "$t"
-          done
+        run: python3 -X utf8 -m pytest backend/tests -q
 
       - name: Install frontend dependencies
         working-directory: frontend
