@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .llm_call import chat_create
 import json
 import re
 import uuid
@@ -957,6 +958,7 @@ def build_mindmap_chunks(
 
 
 async def _call_json_llm(
+    provider, paper_id,
     client: Any,
     model_name: str,
     temperature: float,
@@ -977,12 +979,12 @@ async def _call_json_llm(
         kwargs["response_format"] = {"type": "json_object"}
 
     try:
-        resp = await client.chat.completions.create(**kwargs)
+        resp = await chat_create(client, task_key='mindmap', provider=provider, paper_id=paper_id, **kwargs)
     except Exception as exc:
         # Some OpenAI-compatible gateways reject response_format
         if "response_format" in kwargs and "response_format" in str(exc).lower():
             kwargs.pop("response_format", None)
-            resp = await client.chat.completions.create(**kwargs)
+            resp = await chat_create(client, task_key='mindmap', provider=provider, paper_id=paper_id, **kwargs)
         else:
             raise
 
@@ -1002,7 +1004,7 @@ async def _call_json_llm(
         }
         if is_cloud:
             repair_kwargs["response_format"] = {"type": "json_object"}
-        resp2 = await client.chat.completions.create(**repair_kwargs)
+        resp2 = await chat_create(client, task_key='mindmap', provider=provider, paper_id=paper_id, **repair_kwargs)
         return llm_router._extract_json_object(resp2.choices[0].message.content or "")
 
 
@@ -1353,6 +1355,7 @@ async def stream_generate_mindmap(
 
         try:
             parsed = await _call_json_llm(
+                provider, paper_id,
                 client,
                 model_name,
                 float(route.get("temperature") or 0.15),

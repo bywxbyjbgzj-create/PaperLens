@@ -39,19 +39,9 @@ if ($SkipTests) {
     node --check (Join-Path $DesktopDir "main.js")
     if ($LASTEXITCODE -ne 0) { throw "node --check desktop/main.js failed with exit code $LASTEXITCODE" }
 
-    Write-Host "  - Running backend tests (isolated process per file)..." -ForegroundColor DarkCyan
-    $testFiles = Get-ChildItem -Path (Join-Path $BackendDir "tests") -Filter "test_*.py" -File | Sort-Object Name
-    if (-not $testFiles) { throw "No backend test files found matching backend/tests/test_*.py" }
-    Push-Location $BackendDir
-    try {
-        foreach ($testFile in $testFiles) {
-            Write-Host "    > $($testFile.Name)" -ForegroundColor DarkGray
-            & $PythonExe -X utf8 $testFile.FullName
-            if ($LASTEXITCODE -ne 0) { throw "Backend test failed: $($testFile.Name) (exit code $LASTEXITCODE)" }
-        }
-    } finally {
-        Pop-Location
-    }
+    Write-Host "  - Running backend tests..." -ForegroundColor DarkCyan
+    & $PythonExe -X utf8 -m pytest (Join-Path $BackendDir "tests")
+    if ($LASTEXITCODE -ne 0) { throw "Backend tests failed" }
 
     Write-Host "  - Running frontend unit tests..." -ForegroundColor DarkCyan
     Push-Location $FrontendDir

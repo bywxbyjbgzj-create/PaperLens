@@ -27,7 +27,6 @@ from app.services import llm_router, net_utils, secret_store
 class SecurityFixesTests(unittest.TestCase):
     def test_default_ua_uses_app_version(self):
         self.assertIn(APP_VERSION, net_utils.DEFAULT_UA)
-        self.assertIn("1.9.9", net_utils.DEFAULT_UA)
 
     def test_official_proxy_dns_is_limited_to_distribution(self):
         from unittest.mock import patch

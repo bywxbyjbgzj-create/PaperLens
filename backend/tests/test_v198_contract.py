@@ -54,10 +54,14 @@ FIXTURE_PACK = {
 class V198ContractTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
+        from unittest.mock import patch
+        cls.enterClassContext(patch.object(db, "DB_PATH", Path(_tmp.name) / "contract.db"))
         db.init_db()
 
     def test_app_version(self) -> None:
-        self.assertEqual(APP_VERSION, "1.9.9")
+        from app.extensions.manifest import version_number, BASIC_ENTRY_MIN_APP_VERSION
+        self.assertGreaterEqual(version_number(APP_VERSION), version_number(BASIC_ENTRY_MIN_APP_VERSION))
+        self.assertGreater(version_number("2.0.0"), version_number("1.9.9"))
 
     def test_fixture_lifecycle_preserves_id_override_license_and_sources(self) -> None:
         v1 = TERM_PACK.validate(copy.deepcopy(FIXTURE_PACK), trusted=False)
@@ -162,10 +166,10 @@ class V198ContractTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             TERM_PACK.validate(p)
 
-        # Future minAppVersion -> upgrade prompt (1.9.10 > 1.9.8)
+        # Future minAppVersion -> upgrade prompt (2.1.0 > 1.9.8)
         p = copy.deepcopy(FIXTURE_PACK)
-        p["compatibility"]["minAppVersion"] = "1.9.10"
-        with self.assertRaisesRegex(ValueError, "1.9.10"):
+        p["compatibility"]["minAppVersion"] = "2.1.0"
+        with self.assertRaisesRegex(ValueError, "2.1.0"):
             TERM_PACK.validate(p)
 
         # Duplicate entry ID -> error

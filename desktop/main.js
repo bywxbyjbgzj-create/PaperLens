@@ -63,6 +63,11 @@ function copyDirIfMissing(src, dst) {
 }
 
 function resolveDataDir() {
+  if (process.env.PAPERLENS_DATA_DIR) {
+    const isolated = path.resolve(process.env.PAPERLENS_DATA_DIR)
+    fs.mkdirSync(isolated, { recursive:true })
+    return isolated
+  }
   if (!app.isPackaged) {
     fs.mkdirSync(DEV_LEGACY_DATA, { recursive: true })
     return DEV_LEGACY_DATA
@@ -82,7 +87,7 @@ function resolveDataDir() {
   }
 
   if (!chosen) {
-    chosen = fs.existsSync('D:\\')
+    chosen = process.platform === 'win32' && fs.existsSync('D:\\')
       ? 'D:\\PaperLensData'
       : path.join(app.getPath('userData'), 'data')
     try {
@@ -136,12 +141,50 @@ function resolveDocsPath() {
   return null
 }
 
-function findFreePort() {
+// Chromium partitions localStorage by origin. On a 1.x upgrade the only
+// record of the last loopback port is the launch line in the library log.
+function previousPort(dataDir) {
+  if (!app.isPackaged || process.env.PAPERLENS_DATA_DIR) return 0
+  try {
+    const settings = JSON.parse(fs.readFileSync(getDesktopSettingsPath(), 'utf8'))
+    const valid = port => Number.isInteger(port) && port >= 1024 && port <= 65535
+    if (valid(settings.loopbackPort)) return settings.loopbackPort
+    const log = path.join(dataDir, 'desktop.log')
+    const fd = fs.openSync(log, 'r')
+    try {
+      const size = fs.fstatSync(fd).size
+      const tail = Buffer.alloc(Math.min(size, 256 * 1024))
+      fs.readSync(fd, tail, 0, tail.length, size - tail.length)
+      const launches = tail.toString().matchAll(/^\[[^\r\n]+\] Spawning backend: .*? --host 127\.0\.0\.1 --port (\d+) \| DATA=/gm)
+      const port = Number(Array.from(launches).pop()?.[1])
+      return valid(port) ? port : 0
+    } finally {
+      fs.closeSync(fd)
+    }
+  } catch {
+    return 0
+  }
+}
+
+function rememberPort(port) {
+  if (!app.isPackaged || process.env.PAPERLENS_DATA_DIR) return
+  const file = getDesktopSettingsPath()
+  try {
+    const settings = JSON.parse(fs.readFileSync(file, 'utf8'))
+    if (settings.loopbackPort === port) return
+    fs.writeFileSync(file + '.tmp', JSON.stringify({ ...settings, loopbackPort: port }))
+    fs.renameSync(file + '.tmp', file)
+  } catch (error) {
+    writeLog('Cannot save loopback port: ' + error.message)
+  }
+}
+
+function findFreePort(preferred = 0) {
   return new Promise((resolve, reject) => {
     const server = net.createServer()
     server.unref()
     server.on('error', reject)
-    server.listen(0, '127.0.0.1', () => {
+    server.listen(preferred, '127.0.0.1', () => {
       const addr = server.address()
       const port = addr && typeof addr === 'object' ? addr.port : 18420
       server.close(() => resolve(port))
@@ -234,6 +277,7 @@ function startBackend(dataDir, staticInfo, port) {
     PAPERLENS_CATALOG_KEY: 'bye6mk6J3Shqt0Sdhj/aX14yoje1gOmD4vaaR+uypKo=',
     ...process.env,
     PAPERLENS_DATA_DIR: dataDir,
+    PAPERLENS_INSTALL_DIR: path.dirname(process.resourcesPath),
     PAPERLENS_STATIC_DIR: staticDir,
     PAPERLENS_STATIC_SOURCE: staticSource,
     PAPERLENS_OVERRIDE_BUILT_AT: overrideBuiltAt,
@@ -246,7 +290,7 @@ function startBackend(dataDir, staticInfo, port) {
   let args
   let cwd
   if (app.isPackaged) {
-    const exePath = path.join(process.resourcesPath, 'backend', 'paperlens-backend.exe')
+    const exePath = path.join(process.resourcesPath, 'backend', process.platform === 'win32' ? 'paperlens-backend.exe' : 'paperlens-backend')
     if (!fs.existsSync(exePath)) {
       throw new Error(`未找到内置后端程序：${exePath}`)
     }
@@ -460,11 +504,69 @@ async function createMainWindow(port) {
   }
 
   mainWindow = win
-  void win.loadURL(`http://127.0.0.1:${port}/`)
+  void win.loadURL(`http://127.0.0.1:${port}/?launch=${crypto.randomUUID()}`)
   return win
 }
 
 function registerIpcHandlers() {
+  const restart = () => {
+    isQuitting = true
+    stopBackend()
+    logStream?.end()
+    setImmediate(() => {
+      app.relaunch()
+      app.exit(0)
+    })
+    return { ok: true }
+  }
+  ipcMain.handle('desktop:relaunch', restart)
+  ipcMain.handle('dialog:selectFile', async () => {
+    const r = await dialog.showOpenDialog(mainWindow ?? undefined, {
+      properties:['openFile'], filters:[{name:'PaperLens ZIP',extensions:['zip']}]
+    })
+    return r.canceled ? null : r.filePaths[0]
+  })
+  ipcMain.handle('desktop:previous', () => {
+    if (!app.isPackaged || process.env.PAPERLENS_DATA_DIR) return null
+    try { return JSON.parse(fs.readFileSync(getDesktopSettingsPath(),'utf8')).previousDataDir || null } catch { return null }
+  })
+  ipcMain.handle('desktop:openPrevious', async () => {
+    try {
+      const settingsPath = getDesktopSettingsPath()
+      if (!fs.existsSync(settingsPath)) return { ok: false, error: 'Previous folder not recorded' }
+      const old = JSON.parse(fs.readFileSync(settingsPath, 'utf8')).previousDataDir
+      if (!old || !fs.existsSync(old) || !fs.statSync(old).isDirectory()) {
+        return { ok: false, error: 'Previous folder no longer exists' }
+      }
+      const errMsg = await shell.openPath(old)
+      return errMsg ? { ok: false, error: errMsg } : { ok: true }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      writeLog(`desktop:openPrevious failed: ${msg}`)
+      return { ok: false, error: msg }
+    }
+  })
+  ipcMain.handle('desktop:setDataDir', (_event,{target,mode}) => {
+    if (!app.isPackaged || process.env.PAPERLENS_DATA_DIR) throw Error('Development mode')
+    const dest = fs.realpathSync(target)
+    const current = fs.realpathSync(activeDataDir)
+    const inside = (a,b) => {
+      const rel = path.relative(a,b)
+      return !path.isAbsolute(rel) && rel !== '..' && !rel.startsWith('..'+path.sep)
+    }
+    const forbidden=[current,path.dirname(process.resourcesPath),process.env.SystemRoot,process.env.ProgramFiles,process.env['ProgramFiles(x86)']]
+    if (inside(dest,current) || forbidden.some(p=>p && inside(p,dest)) ||
+        (process.platform==='win32' && dest.length>=220) ||
+        !fs.lstatSync(path.join(dest,'paperlens.db')).isFile() ||
+        !['migrate','switch'].includes(mode) ||
+        (mode==='migrate' && !fs.existsSync(path.join(dest,'.paperlens-migrated-from.json')))) throw Error('Invalid directory')
+    fs.accessSync(dest,fs.constants.W_OK)
+    const file = getDesktopSettingsPath()
+    const settings = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file,'utf8')) : {}
+    fs.writeFileSync(file+'.tmp',JSON.stringify({...settings,dataDir:dest,previousDataDir:current}))
+    fs.renameSync(file+'.tmp',file)
+    restart()
+  })
   ipcMain.handle('dialog:selectDirectory', async (_event, defaultPath, title) => {
     const res = await dialog.showOpenDialog(mainWindow ?? undefined, {
       title: typeof title === 'string' && title.trim() ? title : '选择文件夹',
@@ -576,9 +678,10 @@ app.whenReady().then(async () => {
   activeStaticInfo = resolveStaticDir(activeDataDir)
 
   try {
-    activePort = await findFreePort()
+    activePort = await findFreePort(previousPort(activeDataDir)).catch(() => findFreePort())
     startBackend(activeDataDir, activeStaticInfo, activePort)
     await waitForBackendHealth(activePort)
+    rememberPort(activePort)
     await createMainWindow(activePort)
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)

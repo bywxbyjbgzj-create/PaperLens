@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .llm_call import chat_create
 import re
 from typing import Any
 
@@ -327,7 +328,7 @@ async def preview_classification(
                     f"【待分类论文列表】:\n{papers_desc}"
                 )
 
-                resp = await client.chat.completions.create(
+                resp = await chat_create(client, task_key='classify', provider=provider, paper_id=chunk_pids[0] if len(chunk_pids) == 1 else None,
                     model=route["modelName"],
                     messages=[
                         {"role": "system", "content": system_prompt},

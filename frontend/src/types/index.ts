@@ -657,6 +657,7 @@ export interface ZoteroConfig {
   hasApiKey?: boolean
   apiKeyMasked?: string
   keyEncrypted?: boolean
+  apiKeyInvalid?: boolean
   clearApiKey?: boolean
   libraryType: string
   localApiPort: number
@@ -715,11 +716,12 @@ export interface ModelProvider {
   hasApiKey?: boolean
   apiKeyMasked?: string
   keyEncrypted?: boolean
+  apiKeyInvalid?: boolean
   clearApiKey?: boolean
   customHeaders: CustomHeader[]
   supportsPrefixCache: boolean
   models: string[]
-  status: 'connected' | 'local-ready' | 'unconfigured'
+  status: 'connected' | 'local-ready' | 'unconfigured' | 'needs_reauth'
 }
 
 /**

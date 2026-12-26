@@ -77,7 +77,8 @@ class BackgroundIndexQueue:
     def _run_loop(self) -> None:
         while True:
             with self._lock:
-                while not self._queue and not self._stop:
+                from .backup_service import maintenance
+                while (not self._queue or maintenance.is_set()) and not self._stop:
                     self._running = False
                     self._current_paper_id = None
                     self._cond.wait(timeout=1.0)

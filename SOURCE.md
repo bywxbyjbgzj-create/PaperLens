@@ -1,8 +1,8 @@
-# PaperLens 1.9.9 · 对应源码与构建 / Corresponding Source
+# PaperLens 2.0.0 · 对应源码与构建 / Corresponding Source
 
-**获取源码**　请在安装包同一下载位置免费下载 `PaperLens-Source-1.9.9.zip`。其中包含本版本项目源文件、构建脚本、锁文件、许可文本及 vendor/ 下两份 PDF 引擎上游源码。安装后也可在设置中点“许可与源码”，打开 resources 目录内的 PaperLens-Source.zip（不重复存放这两份上游压缩包）。获取遇到问题请联系 [Topology](mailto:bywxbyjb13224@gmail.com)。
+**获取源码**　请在安装包同一下载位置免费下载 `PaperLens-Source-2.0.0.zip`。其中包含本版本项目源文件、构建脚本、锁文件、许可文本及 vendor/ 下两份 PDF 引擎上游源码。安装后也可在设置中点“许可与源码”，打开 resources 目录内的 PaperLens-Source.zip（不重复存放这两份上游压缩包）。获取遇到问题请联系 [Topology](mailto:bywxbyjb13224@gmail.com)。
 
-Download **PaperLens-Source-1.9.9.zip** beside the installer at no additional charge. It includes the project, scripts, version records and both PDF sources below. The copy inside the installed resources folder omits only these upstream archives.
+Download **PaperLens-Source-2.0.0.zip** beside the installer at no additional charge. It includes the project, scripts, version records and both PDF sources below. The copy inside the installed resources folder omits only these upstream archives.
 
 | 上游源码 | SHA-256 |
 | --- | --- |
@@ -35,3 +35,23 @@ backend/requirements-build.txt 在发行源码包中记录本次构建识别的 
 - 从同一次构建取用安装包和完整源码包，核对 SHA-256 和版本，在同一下载位置并列提供，保持源码可用。不要仅发布安装包或用主分支链接替代对应版本。
 - 在干净环境检查安装包内的 NOTICE、LICENSE、商业授权页、许可汇总及项目源码。检查源码包不含数据库、密钥、用户文件、缓存或私有素材。
 - 如修改软件并提供远程网络交互，另按 AGPL 第 13 条向相关用户显著提供该修改版的对应源码下载入口。
+
+## 本地构建与热更新
+
+1. **日常改前端 2–3 秒本机热更新（免重打 PyInstaller/NSIS）**：
+   修改 `frontend/` 且仅改动 UI 时（后端接口版本同为 `2.0.0`），运行根目录脚本：
+   ```powershell
+   D:\PaperLens\update_frontend.ps1
+   ```
+   脚本会编译 `frontend\dist`、计算 SHA-256 写入 `D:\PaperLensData\frontend_override\manifest.json`（启动时若校验失败或接口版本不匹配会自动安全回退内置前端）。重开 PaperLens 即可生效；如需还原，可在「设置 → 外观与阅读偏好」点击 **「恢复内置前端」**。
+2. **全量重新打包安装向导**：修改涉及后端或需要分发安装包时，在 PowerShell 中运行：
+   ```powershell
+   D:\PaperLens\build_desktop.ps1
+   ```
+   脚本会自动完成：**前端 `tsc + vite build` → PyInstaller 打包后端可执行目录 → `electron-builder` 生成新版 `D:\PaperLens\release\PaperLens-Setup-2.0.0.exe`**。直接运行新版安装向导覆盖安装，原有文献、导读与密钥全部保留。
+
+---
+
+
+测试另装 pytest、jsonschema，指定隔离的 PAPERLENS_DATA_DIR。
+macOS 预留无 .exe 后端入口和 npm run dist:mac。须在 Mac 原生编译后端、验证 Keychain 与权限并签名公证。当前仅交付 Windows。

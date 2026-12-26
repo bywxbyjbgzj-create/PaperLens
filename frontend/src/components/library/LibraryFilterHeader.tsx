@@ -473,6 +473,7 @@ export function LibraryFilterHeader({
           {hasActiveFilters && !isTrashView && (
             <>
               <button
+                data-pl-save-view="true"
                 onClick={() => setAddingFilterOpen((v) => !v)}
                 className="px-2.5 py-1.5 rounded-xl text-xs font-medium flex items-center gap-1 cursor-pointer"
                 style={{

@@ -1,3 +1,7 @@
+import { ShortcutsTab } from './settings/ShortcutsTab'
+import { DataTab } from './settings/DataTab'
+import { UsageTab } from './settings/UsageTab'
+import { Database, Keyboard, ChartColumn } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BookOpen, Cloud, Cpu, Sliders, X } from 'lucide-react'
 import { api, type BootstrapResponse } from '../api/client'
@@ -21,8 +25,9 @@ import { RoutingTab } from './settings/RoutingTab'
 import { ZoteroTab } from './settings/ZoteroTab'
 
 interface SettingsModalProps {
+  onOpenPaper:(id:string)=>void
   open: boolean
-  initialTab?: 'routing' | 'providers' | 'appearance' | 'zotero'
+  initialTab?: 'routing' | 'providers' | 'appearance' | 'zotero' | 'usage' | 'data' | 'shortcuts'
   onClose: () => void
   providers: ModelProvider[]
   taskRoutes: TaskRouteConfig[]
@@ -41,8 +46,6 @@ interface SettingsModalProps {
   onSetShowUnderlines: (v: boolean) => void
   triggerMode: HoverTriggerMode
   onSetTriggerMode: (m: HoverTriggerMode) => void
-  snipShortcut: string
-  onSetSnipShortcut: (shortcut: string) => void
   confirmBeforeDelete: boolean
   onSetConfirmBeforeDelete: (v: boolean) => void
   ingestPrefs: IngestPreferences
@@ -54,6 +57,7 @@ interface SettingsModalProps {
 
 export function SettingsModal({
   open,
+  onOpenPaper,
   initialTab = 'routing',
   onClose,
   providers,
@@ -70,8 +74,6 @@ export function SettingsModal({
   onSetShowUnderlines,
   triggerMode,
   onSetTriggerMode,
-  snipShortcut,
-  onSetSnipShortcut,
   confirmBeforeDelete,
   onSetConfirmBeforeDelete,
   ingestPrefs,
@@ -81,13 +83,14 @@ export function SettingsModal({
   onToast,
 }: SettingsModalProps) {
   const { bi } = useI18n()
-  const [tab, setTab] = useState<'routing' | 'providers' | 'appearance' | 'zotero'>(initialTab)
+  const [tab, setTab] = useState<'routing' | 'providers' | 'appearance' | 'zotero' | 'usage' | 'data' | 'shortcuts'>(initialTab)
   const [zotDataDir, setZotDataDir] = useState('')
   const [zotUserId, setZotUserId] = useState('')
   const [zotApiKey, setZotApiKey] = useState('')
   const [zotHasApiKey, setZotHasApiKey] = useState(false)
   const [zotApiKeyMasked, setZotApiKeyMasked] = useState('')
   const [zotKeyEncrypted, setZotKeyEncrypted] = useState(false)
+  const [zotApiKeyInvalid, setZotApiKeyInvalid] = useState(false)
   const [zotAutoSync, setZotAutoSync] = useState(false)
   const [zotLastSync, setZotLastSync] = useState<string | null>(null)
   const [zotLastSummary, setZotLastSummary] = useState('')
@@ -104,6 +107,7 @@ export function SettingsModal({
     setZotHasApiKey(Boolean(cfg.hasApiKey))
     setZotApiKeyMasked(cfg.apiKeyMasked ?? '')
     setZotKeyEncrypted(Boolean(cfg.keyEncrypted))
+    setZotApiKeyInvalid(Boolean(cfg.apiKeyInvalid))
   }
 
   useEffect(() => {
@@ -145,7 +149,7 @@ export function SettingsModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="animate-bubble w-full max-w-[690px] max-h-[86vh] rounded-2xl flex flex-col overflow-hidden"
+        className="animate-bubble w-full max-w-[830px] max-h-[86vh] rounded-2xl flex flex-col overflow-hidden"
         style={{
           backgroundColor: 'var(--bg-elevated)',
           border: '1px solid var(--border)',
@@ -188,6 +192,9 @@ export function SettingsModal({
             { id: 'providers' as const, label: bi('API 与本地端点', 'API & Endpoints'), icon: Cloud },
             { id: 'zotero' as const, label: bi('Zotero 联动', 'Zotero Sync'), icon: BookOpen },
             { id: 'appearance' as const, label: bi('外观与阅读偏好', 'Appearance'), icon: Sliders },
+            {id:'data' as const,label:bi('数据与备份','Data & backup'),icon:Database},
+            {id:'usage' as const,label:bi('用量与费用','Usage & costs'),icon:ChartColumn},
+            {id:'shortcuts' as const,label:bi('快捷键','Shortcuts'),icon:Keyboard},
           ].map(({ id, label, icon: Icon }) => {
             const active = tab === id
             return (
@@ -210,6 +217,9 @@ export function SettingsModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
+          {tab==='data' && <DataTab en={bi('zh','en')==='en'}/>}
+          {tab==='usage' && <UsageTab providers={providers} onOpenPaper={onOpenPaper}/>}
+          {tab==='shortcuts' && <ShortcutsTab/>}
           {tab === 'routing' && (
             <RoutingTab
               providers={providers}
@@ -242,8 +252,6 @@ export function SettingsModal({
               onSetShowUnderlines={onSetShowUnderlines}
               triggerMode={triggerMode}
               onSetTriggerMode={onSetTriggerMode}
-              snipShortcut={snipShortcut}
-              onSetSnipShortcut={onSetSnipShortcut}
               confirmBeforeDelete={confirmBeforeDelete}
               onSetConfirmBeforeDelete={onSetConfirmBeforeDelete}
               ingestPrefs={ingestPrefs}
@@ -266,6 +274,7 @@ export function SettingsModal({
               zotHasApiKey={zotHasApiKey}
               zotApiKeyMasked={zotApiKeyMasked}
               zotKeyEncrypted={zotKeyEncrypted}
+              zotApiKeyInvalid={zotApiKeyInvalid}
               zotAutoSync={zotAutoSync}
               setZotAutoSync={setZotAutoSync}
               zotLastSync={zotLastSync}

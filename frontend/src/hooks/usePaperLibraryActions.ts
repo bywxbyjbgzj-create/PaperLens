@@ -53,7 +53,7 @@ interface UsePaperLibraryActionsParams {
   setZoteroProbe: Dispatch<SetStateAction<ZoteroProbeResult | null>>
   setZoteroConfig: Dispatch<SetStateAction<ZoteroConfig | null>>
   setSettingsInitialTab: Dispatch<
-    SetStateAction<'routing' | 'providers' | 'appearance' | 'zotero'>
+    SetStateAction<'routing' | 'providers' | 'appearance' | 'zotero' | 'usage' | 'data' | 'shortcuts'>
   >
   setSettingsOpen: Dispatch<SetStateAction<boolean>>
   setSummarizingPaperId: Dispatch<SetStateAction<string | null>>

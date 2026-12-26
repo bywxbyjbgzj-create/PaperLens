@@ -1,11 +1,7 @@
-import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useState, type Dispatch, type SetStateAction } from 'react'
 import {
-  AlertCircle,
-  Download,
   Globe,
   Languages,
-  RefreshCw,
-  Trash2,
 } from 'lucide-react'
 import { api } from '../../api/client'
 import { useI18n } from '../../i18n'
@@ -16,12 +12,6 @@ import type {
   SystemInfo,
   ThemeMode,
 } from '../../types'
-import { formatShortcutEvent } from '../../utils/shortcut'
-
-type TranslationCacheStatsState =
-  | { status: 'loading' }
-  | { status: 'ready'; count: number }
-  | { status: 'error'; message: string }
 
 interface AppearanceTabProps {
   open: boolean
@@ -31,8 +21,6 @@ interface AppearanceTabProps {
   onSetShowUnderlines: (v: boolean) => void
   triggerMode: HoverTriggerMode
   onSetTriggerMode: (m: HoverTriggerMode) => void
-  snipShortcut: string
-  onSetSnipShortcut: (shortcut: string) => void
   confirmBeforeDelete: boolean
   onSetConfirmBeforeDelete: (v: boolean) => void
   ingestPrefs: IngestPreferences
@@ -44,151 +32,22 @@ interface AppearanceTabProps {
 }
 
 export function AppearanceTab({
-  open,
   theme,
   onSetTheme,
   showUnderlines,
   onSetShowUnderlines,
   triggerMode,
   onSetTriggerMode,
-  snipShortcut,
-  onSetSnipShortcut,
   confirmBeforeDelete,
   onSetConfirmBeforeDelete,
   ingestPrefs,
   onUpdateIngestPrefs,
-  systemInfo,
   netConfig,
   setNetConfig,
   onToast,
 }: AppearanceTabProps) {
   const { lang, setLang, bi } = useI18n()
-  const [recordingShortcut, setRecordingShortcut] = useState(false)
-  const [backingUp, setBackingUp] = useState(false)
-  const [stripKeysOnBackup, setStripKeysOnBackup] = useState(false)
   const [savingNet, setSavingNet] = useState(false)
-  const [resettingOverride, setResettingOverride] = useState(false)
-  const [translationCache, setTranslationCache] = useState<TranslationCacheStatsState>({
-    status: 'loading',
-  })
-  const [clearingTranslationCache, setClearingTranslationCache] = useState(false)
-  const [translationCacheClearError, setTranslationCacheClearError] = useState<string | null>(null)
-  const cacheStatsReqId = useRef(0)
-
-  const loadTranslationCacheStats = async () => {
-    const reqId = ++cacheStatsReqId.current
-    setTranslationCache({ status: 'loading' })
-    setTranslationCacheClearError(null)
-    try {
-      const stats = await api.getTranslationCacheStats()
-      if (cacheStatsReqId.current !== reqId) return
-      setTranslationCache({ status: 'ready', count: stats.count })
-    } catch (err) {
-      if (cacheStatsReqId.current !== reqId) return
-      setTranslationCache({
-        status: 'error',
-        message:
-          err instanceof Error && err.message
-            ? err.message
-            : bi('读取翻译缓存条数失败', 'Failed to read translation cache'),
-      })
-    }
-  }
-
-  useEffect(() => {
-    if (!open) return
-    void loadTranslationCacheStats()
-  }, [open])
-
-  useEffect(() => {
-    if (!recordingShortcut) return
-    const handleKeyDown = (e: KeyboardEvent) => {
-      e.preventDefault()
-      e.stopPropagation()
-      if (e.key === 'Escape') {
-        setRecordingShortcut(false)
-        return
-      }
-      const formatted = formatShortcutEvent(e)
-      if (!formatted) return
-      onSetSnipShortcut(formatted)
-      setRecordingShortcut(false)
-      onToast(
-        bi(
-          `已将公式/图表框选快捷键设为 ${formatted}`,
-          `Formula/chart snip shortcut set to ${formatted}`,
-        ),
-      )
-    }
-    window.addEventListener('keydown', handleKeyDown, true)
-    return () => window.removeEventListener('keydown', handleKeyDown, true)
-  }, [recordingShortcut, onSetSnipShortcut, onToast, bi])
-
-  const handleDownloadBackup = async () => {
-    setBackingUp(true)
-    try {
-      const resp = await fetch(`/api/system/backup${stripKeysOnBackup ? '?stripKeys=true' : ''}`)
-      if (!resp.ok) throw new Error(bi('生成备份失败', 'Backup failed'))
-      const blob = await resp.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      const suffix = stripKeysOnBackup ? '-nokeys' : ''
-      a.download = `PaperLens-backup-${new Date().toISOString().slice(0, 10)}${suffix}.zip`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
-      onToast(
-        stripKeysOnBackup
-          ? bi('已导出脱敏备份包（已剔除 API Key）', 'Sanitized backup ZIP exported (API keys stripped)')
-          : bi('文献库快照备份包（ZIP）已开始下载', 'Library backup ZIP download started'),
-      )
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : bi('备份导出失败', 'Backup export failed'))
-    } finally {
-      setBackingUp(false)
-    }
-  }
-
-  const handleClearTranslationCache = async () => {
-    if (clearingTranslationCache) return
-    const confirmed = window.confirm(
-      bi(
-        '确定清空全部翻译缓存吗？只清空翻译缓存，不会删除已保存的翻译笔记。',
-        'Clear all translation cache entries? This only clears cached translations and will not delete saved translation notes.',
-      ),
-    )
-    if (!confirmed) return
-    setClearingTranslationCache(true)
-    setTranslationCacheClearError(null)
-    let deleted = 0
-    try {
-      const res = await api.clearTranslationCache()
-      deleted = res.deleted
-    } catch (err) {
-      const message =
-        err instanceof Error && err.message
-          ? err.message
-          : bi('清空翻译缓存失败', 'Failed to clear translation cache')
-      setTranslationCacheClearError(message)
-      onToast(bi(`清空翻译缓存失败：${message}`, `Failed to clear translation cache: ${message}`))
-      setClearingTranslationCache(false)
-      return
-    }
-    onToast(
-      bi(
-        `已清空 ${deleted} 条翻译缓存，已保存的翻译笔记不受影响`,
-        `Cleared ${deleted} translation cache ${deleted === 1 ? 'entry' : 'entries'}; saved translation notes are untouched`,
-      ),
-    )
-    try {
-      await loadTranslationCacheStats()
-    } finally {
-      setClearingTranslationCache(false)
-    }
-  }
-
   return (
     <div className="space-y-4 text-xs">
       {/* Interface Language Switcher */}
@@ -405,54 +264,6 @@ export function AppearanceTab({
           </div>
         </div>
 
-        <div
-          className="pt-3 flex flex-wrap items-center justify-between gap-3"
-          style={{ borderTop: '1px solid var(--border-soft)' }}
-        >
-          <div>
-            <div className="text-[13px] font-semibold">
-              {bi('框选公式 / 图表快捷键', 'Formula / Chart Snip Shortcut')}
-            </div>
-            <div className="mt-0.5" style={{ color: 'var(--text-muted)' }}>
-              {bi(
-                '阅读时按下快捷键即可拉框截取公式或图表（需包含 Ctrl / Alt / Shift 或功能键）',
-                'Press during reading to capture an equation or chart (include Ctrl / Alt / Shift or F-key)',
-              )}
-            </div>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              onClick={() => setRecordingShortcut((v) => !v)}
-              className="px-3 py-1.5 rounded-lg font-mono-code font-medium cursor-pointer transition-colors"
-              style={{
-                backgroundColor: recordingShortcut ? 'var(--accent-soft)' : 'var(--bg-canvas)',
-                border: `1px solid ${recordingShortcut ? 'var(--accent-border)' : 'var(--border)'}`,
-                color: recordingShortcut ? 'var(--accent)' : 'var(--text-primary)',
-              }}
-            >
-              {recordingShortcut
-                ? bi('请按下组合键 (Esc 取消)…', 'Press shortcut (Esc to cancel)…')
-                : snipShortcut}
-            </button>
-            {snipShortcut !== 'Alt+Q' && (
-              <button
-                onClick={() => {
-                  onSetSnipShortcut('Alt+Q')
-                  setRecordingShortcut(false)
-                  onToast(bi('已恢复默认快捷键 Alt+Q', 'Reset shortcut to Alt+Q'))
-                }}
-                className="px-2 py-1.5 rounded-lg cursor-pointer"
-                style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  border: '1px solid var(--border)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                {bi('恢复默认', 'Reset')}
-              </button>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* Library & Import Preferences */}
@@ -607,284 +418,6 @@ export function AppearanceTab({
         <div className="font-mono-code text-[11px]" style={{ color: 'var(--text-muted)' }}>
           {bi('公式与编号：JetBrains Mono', 'Code & IDs: JetBrains Mono')}
         </div>
-      </div>
-
-      {/* Data Dir & Backup */}
-      <div
-        className="p-4 rounded-xl space-y-2.5"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border)',
-        }}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="text-[13px] font-semibold">
-            {bi('数据目录、备份与安全', 'Data Directory, Backup & Security')}
-          </div>
-          {systemInfo && (
-            <span className="font-mono-code text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              v{systemInfo.version}
-            </span>
-          )}
-        </div>
-        <div
-          className="px-2.5 py-1.5 rounded-lg font-mono-code text-[11px] break-all"
-          style={{
-            backgroundColor: 'var(--bg-canvas)',
-            border: '1px solid var(--border-soft)',
-            color: 'var(--text-secondary)',
-          }}
-        >
-          {bi('当前数据目录：', 'Data directory: ')}
-          {systemInfo?.dataDir ?? bi('加载中…', 'Loading…')}
-        </div>
-        <label className="flex items-center gap-2 text-[11.5px] cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={stripKeysOnBackup}
-            onChange={(e) => setStripKeysOnBackup(e.target.checked)}
-            className="accent-[var(--accent)]"
-          />
-          <span style={{ color: 'var(--text-secondary)' }}>
-            {bi(
-              '导出备份时剔除 API Key（适合跨机迁移或分享文献库）',
-              'Strip API keys from backup snapshot (recommended for sharing or migration)',
-            )}
-          </span>
-        </label>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-            {bi(
-              '升级或重装不会覆盖此处数据；密钥默认受本机 DPAPI 加密保护',
-              'Upgrades preserve this folder; keys are protected at rest via Windows DPAPI',
-            )}
-          </span>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              onClick={() => void handleDownloadBackup()}
-              disabled={backingUp}
-              className="px-2.5 py-1 rounded-lg font-medium flex items-center gap-1 cursor-pointer disabled:opacity-60"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>
-                {backingUp
-                  ? bi('正在打包…', 'Exporting…')
-                  : bi('一键备份 (.zip)', 'Backup (.zip)')}
-              </span>
-            </button>
-            {window.paperlensDesktop?.isDesktop && (
-              <>
-                {systemInfo?.dataDir && (
-                  <button
-                    onClick={() => void window.paperlensDesktop?.openPath(systemInfo.dataDir)}
-                    className="px-2.5 py-1 rounded-lg font-medium cursor-pointer"
-                    style={{
-                      backgroundColor: 'var(--bg-canvas)',
-                      border: '1px solid var(--border)',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    {bi('打开数据目录', 'Open Folder')}
-                  </button>
-                )}
-                <button
-                  onClick={() => void window.paperlensDesktop?.openDocs()}
-                  className="px-2.5 py-1 rounded-lg font-medium cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--accent-soft)',
-                    border: '1px solid var(--accent-border)',
-                    color: 'var(--accent)',
-                  }}
-                >
-                  {bi('查看使用说明书', 'Open Guide')}
-                </button>
-                <button
-                  onClick={() => void window.paperlensDesktop?.openLicenses?.()}
-                  className="px-2.5 py-1 rounded-lg font-medium cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--bg-canvas)',
-                    border: '1px solid var(--border)',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  {bi('许可与源码', 'Licenses & Source')}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-        {systemInfo?.staticSource === 'override' && window.paperlensDesktop?.isDesktop && (
-          <div
-            className="pt-2.5 mt-1 flex flex-wrap items-center justify-between gap-2 text-[11.5px]"
-            style={{ borderTop: '1px solid var(--border-soft)' }}
-          >
-            <span style={{ color: 'var(--text-secondary)' }}>
-              {bi('当前启用本机前端热更版', 'Active local frontend override')}
-              {systemInfo.overrideBuiltAt ? ` (${systemInfo.overrideBuiltAt})` : ''}
-            </span>
-            <button
-              onClick={() => {
-                if (
-                  !window.confirm(
-                    bi(
-                      '确定移除本机 frontend_override 热更目录并重启恢复安装包内置前端？',
-                      'Remove local frontend_override and restart with the built-in bundle?',
-                    ),
-                  )
-                ) {
-                  return
-                }
-                setResettingOverride(true)
-                void window.paperlensDesktop
-                  ?.resetFrontendOverride()
-                  .catch(() => setResettingOverride(false))
-              }}
-              disabled={resettingOverride}
-              className="px-2.5 py-1 rounded-lg font-medium cursor-pointer disabled:opacity-50"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              {resettingOverride
-                ? bi('正在重启恢复…', 'Restarting…')
-                : bi('恢复内置前端', 'Restore Built-in UI')}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Translation Cache */}
-      <div
-        data-translation-cache-card="true"
-        className="p-4 rounded-xl space-y-2.5"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          border: '1px solid var(--border)',
-        }}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-[13px] font-semibold">
-              {bi('翻译缓存', 'Translation Cache')}
-            </div>
-            <div className="mt-0.5" style={{ color: 'var(--text-muted)' }}>
-              {bi(
-                '只清空翻译缓存，不会删除已保存的翻译笔记',
-                'Only clears cached translations — saved translation notes are never deleted',
-              )}
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-            <span
-              data-translation-cache-stats="true"
-              aria-live="polite"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11.5px] font-medium"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border)',
-                color:
-                  translationCache.status === 'error'
-                    ? 'var(--status-warn)'
-                    : 'var(--text-secondary)',
-              }}
-            >
-              {(translationCache.status === 'loading' || clearingTranslationCache) && (
-                <RefreshCw className="w-3 h-3 animate-spin" />
-              )}
-              <span>
-                {translationCache.status === 'loading'
-                  ? bi('翻译缓存加载中…', 'Loading translation cache…')
-                  : translationCache.status === 'ready'
-                    ? bi(
-                        `翻译缓存 ${translationCache.count} 条`,
-                        `Translation cache: ${translationCache.count} ${translationCache.count === 1 ? 'entry' : 'entries'}`,
-                      )
-                    : bi('翻译缓存读取失败', 'Failed to load translation cache')}
-              </span>
-            </span>
-            <button
-              type="button"
-              data-clear-translation-cache="true"
-              disabled={clearingTranslationCache}
-              onClick={() => void handleClearTranslationCache()}
-              title={bi(
-                '清空全部翻译缓存（不会删除已保存的翻译笔记）',
-                'Clear all cached translations (saved translation notes are kept)',
-              )}
-              className="px-3 py-1.5 rounded-lg font-medium inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>
-                {clearingTranslationCache
-                  ? bi('清空中…', 'Clearing…')
-                  : bi('清空缓存', 'Clear Cache')}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {translationCache.status === 'error' && (
-          <div
-            role="alert"
-            data-translation-cache-load-error="true"
-            className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-[11.5px]"
-            style={{
-              backgroundColor: 'var(--bg-canvas)',
-              border: '1px solid var(--border-soft)',
-              color: 'var(--status-warn)',
-            }}
-          >
-            <span className="inline-flex items-start gap-1.5 min-w-0">
-              <AlertCircle className="w-3.5 h-3.5 mt-px shrink-0" />
-              <span className="break-all">
-                {bi('读取翻译缓存条数失败：', 'Failed to read translation cache: ')}
-                {translationCache.message}
-              </span>
-            </span>
-            <button
-              type="button"
-              data-retry-translation-cache="true"
-              disabled={clearingTranslationCache}
-              onClick={() => void loadTranslationCacheStats()}
-              className="px-2.5 py-1 rounded-lg font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-55 disabled:cursor-not-allowed"
-              style={{
-                backgroundColor: 'var(--bg-canvas)',
-                border: '1px solid var(--border)',
-                color: 'var(--text-secondary)',
-              }}
-            >
-              <RefreshCw className="w-3 h-3" />
-              <span>{bi('重试', 'Retry')}</span>
-            </button>
-          </div>
-        )}
-
-        {translationCacheClearError && (
-          <div
-            role="alert"
-            data-translation-cache-clear-error="true"
-            className="flex items-start gap-1.5 text-[11.5px]"
-            style={{ color: 'var(--status-warn)' }}
-          >
-            <AlertCircle className="w-3.5 h-3.5 mt-px shrink-0" />
-            <span className="break-all">
-              {bi('清空翻译缓存失败：', 'Failed to clear translation cache: ')}
-              {translationCacheClearError}
-            </span>
-          </div>
-        )}
       </div>
 
       {/* Network Proxy */}

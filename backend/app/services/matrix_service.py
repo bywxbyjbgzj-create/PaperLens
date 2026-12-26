@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .llm_call import chat_create
 import csv
 import io
 import json
@@ -773,7 +774,7 @@ async def extract_paper_cells_ai(
         f"带页码标记的论文原文：\n{context}"
     )
 
-    resp = await client.chat.completions.create(
+    resp = await chat_create(client, task_key='summary', provider=provider, paper_id=paper.get("id"),
         model=model_name,
         temperature=0.1,
         max_tokens=1800,

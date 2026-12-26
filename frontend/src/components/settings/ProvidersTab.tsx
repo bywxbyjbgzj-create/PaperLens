@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronRight,
   Plus,
@@ -263,6 +264,7 @@ export function ProvidersTab({
         const hasRealSavedKey = isCloud
           ? hasSaved
           : Boolean(prov.keyEncrypted || (prov.apiKeyMasked && !isDummyMasked))
+        const needsReauth = prov.status === 'needs_reauth'
         return (
           <div
             key={prov.id}
@@ -270,30 +272,45 @@ export function ProvidersTab({
             className="p-4 rounded-xl space-y-3"
             style={{
               backgroundColor: 'var(--bg-surface)',
-              border: '1px solid var(--border)',
+              border: `1px solid ${needsReauth ? 'var(--status-warn)' : 'var(--border)'}`,
             }}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold">{providerName(prov)}</span>
-                <span
-                  className="inline-flex items-center gap-1 text-[11px]"
-                  style={{
-                    color:
-                      isLocal || hasSaved
-                        ? 'var(--status-ok)'
-                        : 'var(--text-muted)',
-                  }}
-                >
-                  <CheckCircle2 className="w-3 h-3" />
-                  {isLocal
-                    ? prov.type === 'local'
-                      ? bi('本地 OpenAI 服务', 'Local OpenAI')
-                      : bi('本地 Ollama', 'Local Ollama')
-                    : hasSaved
-                      ? bi('密钥已配置', 'Key Configured')
-                      : bi('待配置密钥', 'Key Needed')}
-                </span>
+                {needsReauth ? (
+                  <span
+                    data-provider-reauth-badge={prov.id}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium"
+                    style={{
+                      backgroundColor: 'var(--accent-soft)',
+                      color: 'var(--status-warn)',
+                      border: '1px solid var(--status-warn)',
+                    }}
+                  >
+                    <AlertTriangle className="w-3 h-3" />
+                    <span>{bi('密钥失效，需重新填写', 'Key invalid — re-enter')}</span>
+                  </span>
+                ) : (
+                  <span
+                    className="inline-flex items-center gap-1 text-[11px]"
+                    style={{
+                      color:
+                        isLocal || hasSaved
+                          ? 'var(--status-ok)'
+                          : 'var(--text-muted)',
+                    }}
+                  >
+                    <CheckCircle2 className="w-3 h-3" />
+                    {isLocal
+                      ? prov.type === 'local'
+                        ? bi('本地 OpenAI 服务', 'Local OpenAI')
+                        : bi('本地 Ollama', 'Local Ollama')
+                      : hasSaved
+                        ? bi('密钥已配置', 'Key Configured')
+                        : bi('待配置密钥', 'Key Needed')}
+                  </span>
+                )}
                 {hasRealSavedKey && (
                   <span
                     data-provider-key-badge={prov.id}
@@ -356,6 +373,26 @@ export function ProvidersTab({
                 )}
               </div>
             </div>
+
+            {needsReauth && (
+              <div
+                role="alert"
+                className="px-3 py-2 rounded-lg text-[11.5px] flex items-center gap-2"
+                style={{
+                  backgroundColor: 'var(--bg-canvas)',
+                  border: '1px solid var(--status-warn)',
+                  color: 'var(--status-warn)',
+                }}
+              >
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {bi(
+                    '此端点的加密密钥在当前设备或账户下无法解密（常见于跨机恢复备份），请重新填写 API Key 或自定义请求头并保存。',
+                    'The stored encrypted key could not be decrypted on this device/account (e.g. after cross-machine restore). Please re-enter and save your API key or custom headers.',
+                  )}
+                </span>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <label className="space-y-1">

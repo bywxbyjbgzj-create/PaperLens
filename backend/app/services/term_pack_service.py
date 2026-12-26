@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .llm_call import chat_create
 import asyncio
 import hashlib
 import json
@@ -611,7 +612,7 @@ async def generate_ai_drafts(
     if is_cloud:
         kwargs["response_format"] = {"type": "json_object"}
 
-    resp = await client.chat.completions.create(**kwargs)
+    resp = await chat_create(client, task_key='term_l3', provider=provider, paper_id=None, **kwargs)
     parsed = llm_router._extract_json_object(resp.choices[0].message.content or "")
     raw_terms = parsed.get("terms") or []
     by_en = {str(t.get("termEn") or "").strip().lower(): t for t in raw_terms if t.get("termEn")}

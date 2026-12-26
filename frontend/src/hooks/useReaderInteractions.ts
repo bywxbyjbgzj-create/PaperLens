@@ -18,7 +18,7 @@ import type {
   PageXref,
   Paper,
 } from '../types'
-import { matchesShortcut } from '../utils/shortcut'
+import { matchAction } from '../shortcuts/registry'
 import { clampZoom, ZOOM_STEP } from '../utils/zoom'
 
 function hasNativeTextSelection(): boolean {
@@ -60,7 +60,7 @@ interface UseReaderInteractionsParams {
   setMindmapDrawerOpen: Dispatch<SetStateAction<boolean>>
   splitRestoreRef: MutableRefObject<SplitRestoreSnapshot | null>
   triggerMode: HoverTriggerMode
-  snipShortcut: string
+  fitWidthZoom: number
   snipMode: boolean
   setSnipMode: Dispatch<SetStateAction<boolean>>
   snipState: FormulaSnipState | null
@@ -122,7 +122,7 @@ export function useReaderInteractions({
   setMindmapDrawerOpen,
   splitRestoreRef,
   triggerMode,
-  snipShortcut,
+  fitWidthZoom,
   setSnipMode,
   setSnipState,
   snipPinned,
@@ -472,90 +472,42 @@ export function useReaderInteractions({
         return
       }
 
-      if (
-        activeTab === 'reader' &&
-        !anyModalOpen &&
-        !e.isComposing &&
-        (e.ctrlKey || e.metaKey) &&
-        !e.altKey &&
-        e.key.toLowerCase() === 'f'
-      ) {
-        e.preventDefault()
-        setFindOpen(true)
-        const input = document.querySelector<HTMLInputElement>('[data-find-bar] input')
-        input?.focus({ preventScroll: true })
-        input?.select()
-        return
-      }
-
-      if (
-        activeTab === 'reader' &&
-        !importOpen &&
-        !settingsOpen &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        e.altKey &&
-        e.key === 'ArrowLeft'
-      ) {
-        e.preventDefault()
-        jumpBackRef.current()
-        return
-      }
-
-      if (
-        activeTab === 'reader' &&
-        !importOpen &&
-        !settingsOpen &&
-        matchesShortcut(e, snipShortcut)
-      ) {
-        e.preventDefault()
-        if (e.repeat) return
-        setActiveHover(null)
-        handleSelectionChange(null)
-        setSnipMode((v) => !v)
-        return
-      }
-
-      if (
-        activeTab === 'reader' &&
-        !importOpen &&
-        !settingsOpen &&
-        !e.isComposing &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        !e.shiftKey &&
-        (e.key === 'ArrowLeft' ||
-          e.key === 'ArrowRight' ||
-          e.key === 'PageUp' ||
-          e.key === 'PageDown')
-      ) {
-        const target = e.target as HTMLElement | null
-        if (
-          target &&
-          (target.tagName === 'INPUT' ||
-            target.tagName === 'TEXTAREA' ||
-            target.tagName === 'SELECT' ||
-            target.isContentEditable)
-        ) {
+      if(activeTab !== 'reader' || anyModalOpen || !activePaper || e.defaultPrevented) return
+      const action=['find','back','snip','prev','next','first','last','fit','zoomIn','zoomOut']
+        .find(id=>matchAction(e,'reader.'+id))
+      if(!action)return
+      e.preventDefault()
+      const now=Date.now()
+      switch(action){
+        case 'find': {
+          setFindOpen(true)
+          const input=document.querySelector<HTMLInputElement>('[data-find-bar] input')
+          input?.focus({preventScroll:true})
+          input?.select()
           return
         }
-        e.preventDefault()
-        const now = Date.now()
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-          if (e.repeat && now - lastArrowTurnRef.current < 220) return
-          lastArrowTurnRef.current = now
-          if (!activePaper) return
-          const delta = e.key === 'ArrowRight' ? 1 : -1
+        case 'back': jumpBackRef.current();return
+        case 'snip':
+          if(!e.repeat){
+            setActiveHover(null)
+            handleSelectionChange(null)
+            setSnipMode(v=>!v)
+          }
+          return
+        case 'fit': handleZoomChange(fitWidthZoom);return
+        case 'zoomIn': case 'zoomOut':
+          if(e.repeat && now-lastZoomKeyRef.current<180)return
+          lastZoomKeyRef.current=now
+          handleZoomChange(zoom+(action==='zoomIn'?ZOOM_STEP:-ZOOM_STEP))
+          return
+        default:
+          if(e.repeat && now-lastArrowTurnRef.current<220)return
+          lastArrowTurnRef.current=now
+          // A page turn targets the page edge, without the citation highlight offset.
           setJumpTargetNy(null)
-          setJumpNonce((n) => n + 1)
-          handlePageChange(activePaper.lastReadPage + delta)
-          return
-        }
-        if (e.repeat && now - lastZoomKeyRef.current < 180) return
-        lastZoomKeyRef.current = now
-        const delta = e.key === 'PageUp' ? ZOOM_STEP : -ZOOM_STEP
-        handleZoomChange(zoom + delta)
+          setJumpNonce(n=>n+1)
+          handlePageChange(action==='first'?1:action==='last'?activePaper.pageCount:
+            activePaper.lastReadPage+(action==='next'?1:-1))
       }
     }
     const onClick = () => {
@@ -597,7 +549,7 @@ export function useReaderInteractions({
     setXrefHover,
     settingsOpen,
     snipPinned,
-    snipShortcut,
+    fitWidthZoom,
     triggerMode,
     zoom,
   ])

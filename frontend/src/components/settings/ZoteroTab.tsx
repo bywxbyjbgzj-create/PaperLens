@@ -22,6 +22,7 @@ interface ZoteroTabProps {
   zotHasApiKey: boolean
   zotApiKeyMasked: string
   zotKeyEncrypted: boolean
+  zotApiKeyInvalid?: boolean
   zotAutoSync: boolean
   setZotAutoSync: Dispatch<SetStateAction<boolean>>
   zotLastSync: string | null
@@ -46,6 +47,7 @@ export function ZoteroTab({
   zotHasApiKey,
   zotApiKeyMasked,
   zotKeyEncrypted,
+  zotApiKeyInvalid,
   zotAutoSync,
   setZotAutoSync,
   zotLastSync,
@@ -332,7 +334,21 @@ export function ZoteroTab({
             </span>
           </div>
           <div className="flex items-center gap-1.5">
-            {zotHasApiKey && (
+            {zotApiKeyInvalid && (
+              <span
+                data-zotero-reauth-badge="true"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-medium"
+                style={{
+                  backgroundColor: 'var(--accent-soft)',
+                  border: '1px solid var(--status-warn)',
+                  color: 'var(--status-warn)',
+                }}
+              >
+                <AlertCircle className="w-3 h-3" />
+                <span>{bi('密钥失效，需重新填写', 'Key invalid — re-enter')}</span>
+              </span>
+            )}
+            {zotHasApiKey && !zotApiKeyInvalid && (
               <span
                 className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10.5px] font-mono-code"
                 style={{
@@ -367,6 +383,26 @@ export function ZoteroTab({
             )}
           </div>
         </div>
+
+        {zotApiKeyInvalid && (
+          <div
+            role="alert"
+            className="px-3 py-2 rounded-lg text-[11.5px] flex items-center gap-2"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              border: '1px solid var(--status-warn)',
+              color: 'var(--status-warn)',
+            }}
+          >
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {bi(
+                '已保存的 Zotero API Key 在当前设备或账户下无法解密，请重新输入并点击「保存密钥并测试连通性」。',
+                'The stored Zotero API key could not be decrypted on this device/account. Please re-enter it and click "Save Key & Test".',
+              )}
+            </span>
+          </div>
+        )}
 
         <p className="text-[11.5px] leading-relaxed m-0" style={{ color: 'var(--text-muted)' }}>
           {bi(

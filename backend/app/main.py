@@ -80,7 +80,11 @@ def _bg_summary_worker(paper_id: str) -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    db.init_db()
+    import asyncio
+    from .services import restore_service, backup_service
+    restore_service.startup()
+    restore_service.reauth()
+    timer = asyncio.create_task(backup_service.schedule())
     term_store.mark_stale_jobs_interrupted()
     index_queue.index_queue.start(_bg_index_worker)
     index_queue.summary_queue.start(_bg_summary_worker)
@@ -91,6 +95,7 @@ async def lifespan(_app: FastAPI):
     try:
         yield
     finally:
+        timer.cancel()
         index_queue.summary_queue.stop()
         index_queue.index_queue.stop()
 
@@ -134,35 +139,32 @@ def _is_allowed_origin(origin: str, request: Request) -> bool:
 # CORSMiddleware -> _security_headers_middleware -> _auth_middleware -> router
 @app.middleware("http")
 async def _auth_middleware(request: Request, call_next):
+    from .services.backup_service import maintenance
     expected = os.environ.get("PAPERLENS_AUTH_TOKEN", "").strip()
-    if not expected:
-        return await call_next(request)
     method = request.method.upper()
     path = request.url.path
-    if method == "OPTIONS" or not path.startswith("/api/"):
-        return await call_next(request)
-    if path == "/api/health" and method in ("GET", "HEAD"):
-        return await call_next(request)
+    if expected and method != "OPTIONS" and path.startswith("/api/") and not (path == "/api/health" and method in ("GET", "HEAD")):
+        if method in ("POST", "PUT", "PATCH", "DELETE"):
+            origin = request.headers.get("origin")
+            if origin is not None and not _is_allowed_origin(origin, request):
+                return JSONResponse({"detail": "Forbidden origin"}, status_code=403)
 
-    if method in ("POST", "PUT", "PATCH", "DELETE"):
-        origin = request.headers.get("origin")
-        if origin is not None and not _is_allowed_origin(origin, request):
-            return JSONResponse({"detail": "Forbidden origin"}, status_code=403)
+        expected_bytes = expected.encode("utf-8")
+        candidates: list[str] = []
+        header_tok = request.headers.get("x-paperlens-token")
+        if header_tok:
+            candidates.append(header_tok.strip())
+        auth_header = request.headers.get("authorization") or ""
+        if auth_header.lower().startswith("bearer "):
+            candidates.append(auth_header[7:].strip())
+        cookie_tok = request.cookies.get("paperlens_token")
+        if cookie_tok:
+            candidates.append(cookie_tok.strip())
 
-    expected_bytes = expected.encode("utf-8")
-    candidates: list[str] = []
-    header_tok = request.headers.get("x-paperlens-token")
-    if header_tok:
-        candidates.append(header_tok.strip())
-    auth_header = request.headers.get("authorization") or ""
-    if auth_header.lower().startswith("bearer "):
-        candidates.append(auth_header[7:].strip())
-    cookie_tok = request.cookies.get("paperlens_token")
-    if cookie_tok:
-        candidates.append(cookie_tok.strip())
-
-    if not any(hmac.compare_digest(c.encode("utf-8"), expected_bytes) for c in candidates if c):
-        return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+        if not any(hmac.compare_digest(c.encode("utf-8"), expected_bytes) for c in candidates if c):
+            return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    if maintenance.is_set() and method not in ("GET", "HEAD", "OPTIONS") and path != "/api/system/datadir/migrate/cancel":
+        return JSONResponse({"detail": "正在迁移数据目录 / Migration in progress"}, 503)
     return await call_next(request)
 
 
@@ -173,7 +175,7 @@ async def _security_headers_middleware(request: Request, call_next):
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
     p = request.url.path
-    if p.startswith("/api/settings") or p.startswith("/api/zotero") or p == "/api/bootstrap":
+    if p == "/" or p.startswith("/api/"):
         response.headers.setdefault("Cache-Control", "no-store")
     return response
 
@@ -195,6 +197,7 @@ def _request_terms_mode(request: Request, query_mode: str | None = None) -> str:
 
 from .schemas import *  # noqa: F401,F403 - preserve backward-compatible schema imports
 from .routers import (
+    usage as usage_routes,
     matrices as matrices_routes,
     notes as notes_routes,
     papers as papers_routes,
@@ -476,6 +479,8 @@ async def _ingest_pdf_with_options(
 
 # ---------- Domain Routers (preserving exact route precedence) ----------
 app.include_router(mindmap_router)
+
+app.include_router(usage_routes.router)
 app.include_router(system_routes.router)
 app.include_router(papers_routes.router)
 app.include_router(notes_routes.router)

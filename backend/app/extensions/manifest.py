@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from .. import db
 
-APP_VERSION = "1.9.9"
+APP_VERSION = "2.0.0"
 BASIC_ENTRY_MIN_APP_VERSION = "1.9.8"
 ENTRY_LEVELS = ("basic", "enhanced", "curated")
 PROVENANCE_METHODS = ("source", "crosswalk", "ai", "human", "none", "unknown")

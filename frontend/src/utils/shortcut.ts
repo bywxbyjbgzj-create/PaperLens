@@ -1,6 +1,6 @@
 const MODIFIER_KEYS = new Set(['Control', 'Alt', 'Shift', 'Meta', 'AltGraph'])
 
-export function formatShortcutEvent(e: KeyboardEvent): string | null {
+export function formatShortcutEvent(e: KeyboardEvent, allowBareKey = false): string | null {
   if (MODIFIER_KEYS.has(e.key)) return null
 
   const parts: string[] = []
@@ -10,13 +10,19 @@ export function formatShortcutEvent(e: KeyboardEvent): string | null {
   if (e.metaKey) parts.push('Meta')
 
   let keyName = e.key
-  if (keyName === ' ') keyName = 'Space'
+  if (keyName === '+') keyName = 'Plus'
+  else if (keyName === ' ') keyName = 'Space'
   else if (keyName.length === 1) keyName = keyName.toUpperCase()
   else if (keyName.startsWith('Arrow')) keyName = keyName.slice(5)
 
   // Require at least one modifier or a function key (F1-F12) so normal typing isn't hijacked
   const isFunctionKey = /^F\d{1,2}$/i.test(keyName)
-  if (parts.length === 0 && !isFunctionKey) return null
+  if (
+    parts.length === 0 &&
+    !isFunctionKey &&
+    !(allowBareKey && /^(PageUp|PageDown|Home|End|Left|Right|Up|Down)$/.test(keyName))
+  )
+    return null
 
   return [...parts, keyName].join('+')
 }
@@ -39,12 +45,22 @@ export function matchesShortcut(e: KeyboardEvent, combo: string): boolean {
   const mainKey = tokens.find((t) => !['ctrl', 'alt', 'shift', 'meta'].includes(t))
   if (!mainKey) return false
 
-  if (e.ctrlKey !== needCtrl || e.altKey !== needAlt || e.shiftKey !== needShift || e.metaKey !== needMeta) {
+  if (
+    e.ctrlKey !== needCtrl ||
+    e.altKey !== needAlt ||
+    e.shiftKey !== needShift ||
+    e.metaKey !== needMeta
+  ) {
     return false
   }
 
   const pressed = e.key === ' ' ? 'space' : e.key.toLowerCase()
-  if (pressed === mainKey) return true
+  if (
+    (pressed === '+' && mainKey === 'plus') ||
+    pressed === mainKey ||
+    pressed === 'arrow' + mainKey
+  )
+    return true
   if (e.code.toLowerCase() === `key${mainKey}`) return true
   return false
 }

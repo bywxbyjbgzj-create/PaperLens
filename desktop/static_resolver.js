@@ -2,7 +2,7 @@ const crypto = require('crypto')
 const fs = require('fs')
 const path = require('path')
 
-const FRONTEND_API_VERSION = '1.9.9'
+const FRONTEND_API_VERSION = '2.0.0'
 
 function computeSha256(filePath) {
   const hash = crypto.createHash('sha256')

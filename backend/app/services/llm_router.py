@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .llm_call import chat_create
 import hashlib
 import json
 import re
@@ -388,7 +389,7 @@ async def generate_structured_summary(paper_id: str) -> dict[str, Any]:
     if is_cloud:
         kwargs["response_format"] = {"type": "json_object"}
 
-    resp = await client.chat.completions.create(**kwargs)
+    resp = await chat_create(client, task_key='summary', provider=provider, paper_id=paper_id, **kwargs)
     content = resp.choices[0].message.content or ""
     parsed = _extract_json_object(content)
 
@@ -495,7 +496,7 @@ async def lookup_term_l3(query: str, paper_id: str | None, context_snippet: str 
     if is_cloud:
         kwargs["response_format"] = {"type": "json_object"}
 
-    resp = await client.chat.completions.create(**kwargs)
+    resp = await chat_create(client, task_key='term_l3', provider=provider, paper_id=paper_id, **kwargs)
     parsed = _extract_json_object(resp.choices[0].message.content or "")
 
     allowed_domains = {
@@ -554,7 +555,7 @@ async def stream_translate(
         f"{glossary_hints}"
     )
 
-    stream = await client.chat.completions.create(
+    stream = await chat_create(client, task_key='translate', provider=provider, paper_id=paper_id,
         model=route["modelName"],
         messages=[
             {"role": "system", "content": system_prompt},
@@ -638,7 +639,7 @@ async def stream_explain(
             ])
         user_content = q_clean
     messages.append({"role": "user", "content": user_content})
-    stream = await client.chat.completions.create(
+    stream = await chat_create(client, task_key='explain', provider=provider, paper_id=paper_id,
         model=route["modelName"],
         messages=messages,
         temperature=route["temperature"],
@@ -680,7 +681,7 @@ async def stream_term_followup(
         + "请进一步用大白话讲解为什么论文里要引入或关注这个概念，以及读公式/实验时要注意什么。"
     )
 
-    stream = await client.chat.completions.create(
+    stream = await chat_create(client, task_key='term_l3', provider=provider, paper_id=paper_id,
         model=route["modelName"],
         messages=[
             {"role": "system", "content": system_prompt},
@@ -694,6 +695,7 @@ async def stream_term_followup(
 
 
 async def _open_text_only_vision_fallback(
+    provider, paper_id,
     client: AsyncOpenAI,
     model_name: str,
     temperature: float,
@@ -707,7 +709,7 @@ async def _open_text_only_vision_fallback(
     )
     if status not in (400, 415, 422):
         raise cause
-    return await client.chat.completions.create(
+    return await chat_create(client, task_key='vision_formula', provider=provider, paper_id=paper_id,
         model=model_name,
         messages=[
             {"role": "system", "content": system_prompt},
@@ -764,7 +766,7 @@ async def stream_vision_formula(
                 {"type": "text", "text": f"框选区域辅助提取文字：\n{snippet[:1200]}"},
             )
         try:
-            stream = await client.chat.completions.create(
+            stream = await chat_create(client, task_key='vision_formula', provider=provider, paper_id=paper_id,
                 model=route["modelName"],
                 messages=[
                     {"role": "system", "content": system_prompt},
@@ -777,6 +779,7 @@ async def stream_vision_formula(
             if not snippet:
                 raise
             stream = await _open_text_only_vision_fallback(
+                provider, paper_id,
                 client,
                 route["modelName"],
                 route["temperature"],
@@ -786,7 +789,7 @@ async def stream_vision_formula(
                 exc,
             )
     else:
-        stream = await client.chat.completions.create(
+        stream = await chat_create(client, task_key='vision_formula', provider=provider, paper_id=paper_id,
             model=route["modelName"],
             messages=[
                 {"role": "system", "content": system_prompt},
@@ -1012,7 +1015,7 @@ async def analyze_formula(
             {"type": "image_url", "image_url": {"url": image_base64}},
         ]
         try:
-            resp = await client.chat.completions.create(
+            resp = await chat_create(client, task_key='vision_formula', provider=provider, paper_id=paper_id,
                 model=route["modelName"],
                 messages=[
                     {"role": "system", "content": system_prompt},
@@ -1029,7 +1032,7 @@ async def analyze_formula(
                 raise
             downgraded = True
             source = "text"
-            resp = await client.chat.completions.create(
+            resp = await chat_create(client, task_key='vision_formula', provider=provider, paper_id=paper_id,
                 model=route["modelName"],
                 messages=[
                     {"role": "system", "content": system_prompt},
@@ -1041,7 +1044,7 @@ async def analyze_formula(
     else:
         downgraded = True
         source = "text"
-        resp = await client.chat.completions.create(
+        resp = await chat_create(client, task_key='vision_formula', provider=provider, paper_id=paper_id,
             model=route["modelName"],
             messages=[
                 {"role": "system", "content": system_prompt},
@@ -1197,7 +1200,7 @@ async def explain_formula_symbols(
         text_instruction = instruction
         if image:
             text_instruction = text_instruction + "\n\n（截图不可用，以下为辅助提取文字/LaTeX。）"
-        resp_text = await client.chat.completions.create(
+        resp_text = await chat_create(client, task_key=route_key, provider=provider, paper_id=paper_id,
             model=route["modelName"],
             messages=[
                 {"role": "system", "content": text_system},
@@ -1219,7 +1222,7 @@ async def explain_formula_symbols(
             {"type": "image_url", "image_url": {"url": image}},
         ]
         try:
-            resp = await client.chat.completions.create(
+            resp = await chat_create(client, task_key=route_key, provider=provider, paper_id=paper_id,
                 model=route["modelName"],
                 messages=[
                     {"role": "system", "content": system_prompt},
@@ -1511,7 +1514,7 @@ async def stream_term_followup_events(
         ),
     }
 
-    stream = await client.chat.completions.create(
+    stream = await chat_create(client, task_key='term_l3', provider=provider, paper_id=paper_id,
         model=route["modelName"],
         messages=messages,
         temperature=route["temperature"],
@@ -1614,7 +1617,7 @@ async def stream_translate_events(
             cacheHit=False, cacheScope=None, route="translate",
         ),
     }
-    stream = await client.chat.completions.create(
+    stream = await chat_create(client, task_key='translate', provider=provider, paper_id=paper_id,
         model=model_name,
         messages=[
             {"role": "system", "content": system_prompt},

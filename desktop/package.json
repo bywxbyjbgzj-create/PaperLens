@@ -1,13 +1,14 @@
 {
   "name": "paperlens-desktop",
-  "version": "1.9.9",
+  "version": "2.0.0",
   "description": "PaperLens Desktop — Local-First Academic Paper Reader, Terminology Hover & Zotero Workbench",
   "author": "Topology",
   "license": "AGPL-3.0-only",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis --publish never",
+    "dist:mac": "electron-builder --mac dmg --publish never"
   },
   "devDependencies": {
     "electron": "^35.2.0",
@@ -29,6 +30,7 @@
       "assets/**/*"
     ],
     "extraResources": [
+      {"from":"../docs/assets","to":"docs/assets","filter":["v200-*.png"]},
       { "from": "../backend/build/legal/PaperLens-Source.zip", "to": "PaperLens-Source.zip" },
       { "from": "../backend/build/legal/THIRD-PARTY-LICENSES.txt", "to": "THIRD-PARTY-LICENSES.txt" },
       { "from": "../LICENSE-MIT-legacy.txt", "to": "LICENSE-MIT-legacy.txt" },

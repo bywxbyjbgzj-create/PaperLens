@@ -82,51 +82,12 @@ def system_index_status():
 def backup_data(stripKeys: bool = False):
     tmp_dir = Path(tempfile.mkdtemp(prefix="paperlens_backup_"))
     try:
-        db_snap = tmp_dir / "paperlens.db"
-        src = sqlite3.connect(DB_PATH)
-        dst = sqlite3.connect(db_snap)
-        try:
-            src.backup(dst)
-            if stripKeys:
-                dst.execute(
-                    "UPDATE model_providers SET api_key = '', status = 'unconfigured' WHERE type = 'cloud'"
-                )
-                dst.execute(
-                    "UPDATE model_providers SET api_key = '', status = CASE WHEN status = 'connected' THEN 'local-ready' ELSE status END WHERE type IN ('ollama', 'local')"
-                )
-                # Also strip custom secret headers from a shared "no keys" backup.
-                dst.execute("UPDATE model_providers SET custom_headers_json = '[]'")
-                zrow = dst.execute(
-                    "SELECT value FROM app_settings WHERE key = 'zotero_config'"
-                ).fetchone()
-                if zrow and zrow[0]:
-                    try:
-                        zdata = json.loads(zrow[0])
-                        zdata["apiKey"] = ""
-                        dst.execute(
-                            "UPDATE app_settings SET value = ? WHERE key = 'zotero_config'",
-                            (json.dumps(zdata, ensure_ascii=False),),
-                        )
-                    except json.JSONDecodeError:
-                        pass
-                dst.commit()
-        finally:
-            dst.close()
-            src.close()
-
         stamp = datetime.now().strftime("%Y%m%d_%H%M")
         suffix = "_nokeys" if stripKeys else ""
         zip_name = f"PaperLens_backup_{stamp}{suffix}.zip"
         zip_path = tmp_dir / zip_name
-        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-            zf.write(db_snap, arcname="paperlens.db")
-            if PDF_DIR.is_dir():
-                for pdf_file in PDF_DIR.rglob("*"):
-                    if pdf_file.is_file():
-                        zf.write(
-                            pdf_file,
-                            arcname=f"pdfs/{pdf_file.relative_to(PDF_DIR).as_posix()}",
-                        )
+        from ..services.backup_service import create_backup
+        create_backup(zip_path, strip_keys=stripKeys, include_pdfs=True, trigger="manual")
         return FileResponse(
             path=zip_path,
             media_type="application/zip",
@@ -140,7 +101,8 @@ def backup_data(stripKeys: bool = False):
 
 @router.get("/api/bootstrap")
 def bootstrap(request: Request, termsMode: str | None = None):
-    return db.get_bootstrap_data(terms_mode=_main._request_terms_mode(request, termsMode))
+    return dict(db.get_bootstrap_data(terms_mode=_main._request_terms_mode(request, termsMode)),
+                secretsNeedReauth=restore.reauth())
 
 
 @router.post("/api/collections")
@@ -180,3 +142,108 @@ def delete_collection(col_id: str, request: Request, termsMode: str | None = Non
     return {"ok": True, "bootstrap": db.get_bootstrap_data(terms_mode=_main._request_terms_mode(request, termsMode))}
 
 
+
+@router.get("/api/settings/shortcuts")
+def read_shortcuts():
+    with db.get_conn() as conn:
+        row = conn.execute("SELECT value FROM app_settings WHERE key='shortcuts'").fetchone()
+        return json.loads(row[0]) if row else None
+
+
+@router.put("/api/settings/shortcuts")
+def save_shortcuts(bindings: dict[str, list[str]]):
+    if len(bindings) > 32 or any(len(k) > 64 or len(v) > 2 or any(len(combo) > 64 for combo in v)
+                                 for k, v in bindings.items()):
+        raise HTTPException(422, "Invalid shortcut configuration")
+    with db.get_conn() as conn:
+        conn.execute("INSERT OR REPLACE INTO app_settings(key,value) VALUES('shortcuts',?)",
+                     (json.dumps(bindings),))
+    return bindings
+
+
+from ..services import backup_service as backups, restore_service as restore, datadir_service as dirs
+
+
+def checked(fn,*args,**kwargs):
+    try:
+        return fn(*args,**kwargs)
+    except Exception as exc:
+        raise HTTPException(400,str(exc) or "Invalid request") from exc
+
+
+@router.get("/api/settings/ui-prefs")
+def prefs():
+    return dict(prefs=backups.setting("ui_prefs",{}), result=backups.setting("restore_last_result"),
+                secrets=restore.reauth(), enabled=backups.config()["enabled"])
+
+
+@router.put("/api/settings/ui-prefs")
+def write_prefs(payload: dict[str,str]):
+    return backups.save("ui_prefs",{k:v for k,v in payload.items() if k.startswith("pl_")})
+
+
+@router.get("/api/system/backup/config")
+def get_backup():
+    cfg = backups.config()
+    return dict(cfg,undo=bool(restore.history()),sameDrive=backups.directory(cfg).drive.lower()==db.DB_PATH.drive.lower(),
+                size=db.DB_PATH.stat().st_size+sum(p.stat().st_size for p in dirs.files(db.DB_PATH.parent.resolve(),True)))
+
+
+@router.put("/api/system/backup/config")
+def set_backup(payload: dict):
+    cfg = backups.config()
+    for k in backups.defaults:
+        if not k.startswith("last") and k in payload:
+            cfg[k]=payload[k]
+    if not (type(cfg["keep"]) is int and 1<=cfg["keep"]<=365 and cfg["intervalHours"] in (24,168)
+            and all(type(cfg[k]) is bool for k in ("enabled","includePdfs","stripKeys"))
+            and backups.directory(cfg).is_absolute()):
+        raise HTTPException(400,"Invalid configuration")
+    backups.save("backup_config",cfg)
+    return get_backup()
+
+
+@router.post("/api/system/backup/run")
+def run_backup():
+    return checked(backups.run)
+
+
+@router.get("/api/system/backup/list")
+def list_backup():
+    return [str(p) for p in backups.archives()]
+
+
+@router.post("/api/system/restore/inspect")
+def inspect_backup(payload:dict):
+    return checked(restore.inspect,Path(payload.get("path","")))
+
+
+@router.post("/api/system/restore/stage")
+def stage_backup(payload:dict):
+    return checked(restore.stage,payload.get("token"))
+
+
+@router.post("/api/system/restore/undo")
+def undo_backup():
+    return checked(restore.stage,undo=True)
+
+
+@router.post("/api/system/datadir/check")
+def check_dir(payload:dict):
+    return checked(dirs.check,**payload)
+
+
+@router.post("/api/system/datadir/migrate")
+def migrate_dir(payload:dict):
+    return checked(dirs.start,**payload)
+
+
+@router.get("/api/system/datadir/migrate/status")
+def migration_status():
+    return dict(dirs.status)
+
+
+@router.post("/api/system/datadir/migrate/cancel")
+def cancel_migration():
+    dirs.cancel.set()
+    return {"ok":True}

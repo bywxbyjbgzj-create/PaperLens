@@ -1,3 +1,11 @@
+import { isPaperInInbox } from './utils/collections'
+import { flushPreferences } from './DataNotice'
+import { useCommandContext } from './hooks/useCommandContext'
+import { command } from './commands/registry'
+import { CommandPalette } from './components/CommandPalette'
+import { saveKeys } from './shortcuts/store'
+import { preset } from './shortcuts/registry'
+import { buildPaperSummaryMarkdown, downloadTextFile } from './utils/termMatcher'
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { PanelLeftOpen, PanelRightOpen } from 'lucide-react'
 import { api, type BootstrapResponse } from './api/client'
@@ -104,7 +112,7 @@ function loadStored<T>(key: string, fallback: T): T {
 }
 
 export default function App() {
-  const { bi } = useI18n()
+  const { bi, lang, setLang } = useI18n()
   const [activeTab, setActiveTab] = useState<NavTab>('reader')
   const [theme, setTheme] = useState<ThemeMode>(() => loadStored('pl_theme', 'light'))
   const [showUnderlines, setShowUnderlines] = useState<boolean>(() =>
@@ -189,7 +197,7 @@ export default function App() {
   const [snipPinned, setSnipPinned] = useState(false)
   const [summarizingPaperId, setSummarizingPaperId] = useState<string | null>(null)
   const [settingsInitialTab, setSettingsInitialTab] = useState<
-    'routing' | 'providers' | 'appearance' | 'zotero'
+    'routing' | 'providers' | 'appearance' | 'zotero' | 'usage' | 'data' | 'shortcuts'
   >('routing')
   const [zoteroProbe, setZoteroProbe] = useState<ZoteroProbeResult | null>(null)
   const [zoteroConfig, setZoteroConfig] = useState<ZoteroConfig | null>(null)
@@ -662,7 +670,7 @@ export default function App() {
     setMindmapDrawerOpen,
     splitRestoreRef,
     triggerMode,
-    snipShortcut,
+    fitWidthZoom,
     snipMode,
     setSnipMode,
     snipState,
@@ -837,11 +845,99 @@ export default function App() {
     showToast,
   })
 
+  function openSettings(id:string){
+    setSettingsInitialTab(id as typeof settingsInitialTab)
+    setSettingsOpen(true)
+  }
+  function openPaper(id:string){
+    setSettingsOpen(false)
+    setActivePaperId(id)
+    setActiveTab('reader')
+    handleSelectionChange(null)
+  }
+  const {mode,setMode}=useCommandContext(anyModalOpen,snipShortcut,setSnipShortcut,openSettings)
+  const [hint,setHint]=useState(()=>!localStorage.getItem('pl_shortcut_hint'))
+  function dismissHint(){
+    localStorage.setItem('pl_shortcut_hint','1')
+    setHint(false)
+  }
+  function commands(){
+    const list=[
+      command('library','文献库','Library',()=>setActiveTab('library'),'wxk'),
+      command('glossary','术语库','Glossary',()=>setActiveTab('glossary'),'syk'),
+      command('market','术语包市场','Term marketplace',()=>setMarketOpen(true)),
+      command('import','导入论文','Import paper',()=>setImportOpen(true),'dr'),
+      command('rules','规则管理','Rules',()=>setRulesOpen(true)),
+      command('duplicates','重复文献检测','Detect duplicates',()=>setDuplicatesOpen(true)),
+      command('matrix','对比矩阵','Comparison matrix',()=>setMatrixState({open:true,label:bi('文献库','Library'),paperIds:[],collectionId:null})),
+      command('theme','切换主题','Toggle theme',()=>setTheme(theme==='dark'?'light':'dark'),'dark light 深色'),
+      command('language','切换语言','Language',()=>setLang(lang==='en'?'zh-CN':'en')),
+      command('underline','术语下划线','Toggle underlines',()=>setShowUnderlines(v=>!v)),
+      command('trigger','切换术语触发方式','Term trigger',()=>setTriggerMode(triggerMode==='auto'?'alt':triggerMode==='alt'?'click':'auto')),
+      command('global.help','快捷键速查','Shortcut reference',()=>setMode('help')),
+      command('global.palette','命令面板快捷键','Command palette shortcut',()=>openSettings('shortcuts')),
+      command('backup','立即备份','Run backup',async()=>{
+        await flushPreferences()
+        const res=await fetch('/api/system/backup/run',{method:'POST'})
+        showToast(res.ok&&(await res.json())?.lastResult==='ok'?bi('备份已完成','Backup complete'):bi('备份失败','Backup failed'))
+      }),
+      command('restore','从备份恢复','Restore backup',()=>openSettings('data')),
+      ...[['routing','模型路由','Routing'],['providers','端点','Endpoints'],['appearance','外观','Appearance'],['zotero','Zotero','Zotero'],['shortcuts','快捷键','Shortcuts'],['usage','用量与费用','Usage & costs'],['data','数据与备份','Data & backup']].map(([id,zh,en])=>command(id,'设置 · '+zh,'Settings · '+en,()=>openSettings(id)))
+    ]
+    if(activeTab==='library'){
+      const inbox=papers.filter(p=>!p.deletedAt&&isPaperInInbox(p))
+      if(inbox.length)list.push(command('organize','一键整理未整理','Organize inbox',()=>setSmartOrganizeState({open:true,paperIds:inbox.map(p=>p.id),label:bi('未整理','Inbox')}),'classify',true))
+      if(document.querySelector('[data-pl-save-view]'))list.push(command('saveView','存为视图','Save view',()=>document.querySelector<HTMLButtonElement>('[data-pl-save-view]')?.click()))
+    }
+    const desktop=window.paperlensDesktop
+    if(desktop)list.push(
+      command('docs','使用说明书','User guide',()=>desktop.openDocs()),
+      command('license','许可与源码','Licenses and source',()=>desktop.openLicenses?.()),
+      command('folder','打开数据目录','Open data folder',async()=>desktop.openPath((await api.getSystemInfo()).dataDir)),
+    )
+    const p=activePaper
+    if(activeTab==='reader'&&p){
+      const md=()=>buildPaperSummaryMarkdown(p,terms,annotations,notations,storedNotes,p.formulaNotes)
+      list.push(
+        command('reader.find','文内查找','Find in paper',()=>setFindOpen(true)),
+        command('reader.fit','适合宽度','Fit width',()=>handleZoomChange(fitWidthZoom)),
+        command('reader.back','返回','Jump back',handleJumpBack),
+        command('reader.first','首页','First page',()=>jumpToPageWithHistory(1)),
+        command('reader.last','末页','Last page',()=>jumpToPageWithHistory(p.pageCount)),
+        command('reader.snip','截图识图','Snip',()=>setSnipMode(v=>!v)),
+        command('view','单页 / 连续滚动','Single / continuous',()=>setViewMode(viewMode==='single'?'continuous':'single')),
+        command('split','同篇分屏','Split view',handleToggleSplit),
+        command('mindmap','导图对照','Mind map',()=>handleSetMindmapMode(mindmapMode==='closed'?'split':'closed')),
+        command('key','切换关键论文标记','Toggle key paper',()=>handleUpdatePaperMeta(p.id,{isKeyPaper:!p.isKeyPaper})),
+        command('read','切换待读标记','Toggle to read',()=>handleUpdatePaperMeta(p.id,{isToRead:!p.isToRead})),
+        command('bookmark','切换书签','Toggle bookmark',()=>handleTogglePageBookmark()),
+        command('copy','复制 Markdown','Copy Markdown',()=>navigator.clipboard.writeText(md())),
+        command('export','导出 Markdown','Export Markdown',()=>downloadTextFile(p.shortTitle+'.md',md()),'dc daochu'),
+        command('guide','生成导读','Generate guide',()=>runSummaryGeneration(p.id,false),'summary',true)
+      )
+      if(p.pdfUrl)list.push(command('pdf','导出带高亮 PDF','Export annotated PDF',()=>{
+        const a=document.createElement('a')
+        a.href=api.getAnnotatedPdfDownloadUrl(p.id)
+        a.download=p.shortTitle+'.pdf'
+        a.click()
+      },'dc daochu'))
+      if(p.source==='zotero')list.push(command('push','回写 Zotero','Push to Zotero',()=>handlePushNoteToZotero(p.id)))
+    }
+    return list
+  }
   return (
     <div
       className="h-screen w-screen flex flex-col overflow-hidden"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--text-primary)' }}
     >
+      {mode&&<CommandPalette key={mode} mode={mode} close={()=>setMode(null)} commands={commands()} papers={papers} openPaper={openPaper}
+        jump={activeTab==='reader'&&activePaper?(n)=>jumpToPageWithHistory(n):undefined}/>}
+      {hint&&activeTab==='reader'&&activePaper&&!anyModalOpen&&<div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 rounded-xl shadow-lg px-4 py-3 flex gap-3 text-xs" style={{background:'var(--bg-elevated)'}}>
+        {bi('现在可以自定义 PageUp / PageDown','Customize PageUp / PageDown')}
+        <button style={{color:'var(--accent)'}} onClick={()=>void saveKeys(preset(true)).then(dismissHint).catch(()=>showToast(bi('保存失败','Save failed')))}>{bi('改为翻页','Turn pages')}</button>
+        <button onClick={()=>{dismissHint();openSettings('shortcuts')}}>{bi('快捷键设置','Shortcuts')}</button>
+        <button onClick={dismissHint}>{bi('知道了','Dismiss')}</button>
+      </div>}
       {/* Single-row 3-column Fixed Top Navigation & Action Bar */}
       <TopBar
         activeTab={activeTab}
@@ -1627,8 +1723,7 @@ export default function App() {
             onSetShowUnderlines={setShowUnderlines}
             triggerMode={triggerMode}
             onSetTriggerMode={setTriggerMode}
-            snipShortcut={snipShortcut}
-            onSetSnipShortcut={setSnipShortcut}
+            onOpenPaper={openPaper}
             confirmBeforeDelete={confirmBeforeDelete}
             onSetConfirmBeforeDelete={setConfirmBeforeDelete}
             ingestPrefs={ingestPrefs}

@@ -3,7 +3,9 @@
 **Local-First Academic Paper Reader, Grounded Terminology Workbench & Safe Zotero Companion.**  
 **本地优先（Local-First）科研论文精读、严谨术语悬停知识库与 Zotero 无损混合联动工作台。**
 
-![Version](https://img.shields.io/badge/version-v1.9.9-c46a4a) ![License](https://img.shields.io/badge/license-AGPL--3.0--only-4f7a65) ![Platform](https://img.shields.io/badge/platform-Windows%20(NSIS)-5b6e82)
+**2.0.0** · 每日数据库备份、恢复与撤销、迁移资料库、按路由查看用量与费用。Ctrl+K 找命令和论文，Ctrl+/ 查看键位。
+
+![Version](https://img.shields.io/badge/version-v2.0.0-c46a4a) ![License](https://img.shields.io/badge/license-AGPL--3.0--only-4f7a65) ![Platform](https://img.shields.io/badge/platform-Windows%20(NSIS)-5b6e82)
 
 [下载 Windows x64 安装包及对应源码](https://github.com/bywxbyjbgzj-create/PaperLens/releases/latest) · [使用说明](docs/使用说明书.md) · [更新日志](docs/CHANGELOG.md)
 
@@ -16,6 +18,12 @@
 ---
 
 ## Key Highlights / 核心亮点
+
+- **Backup/Restore, Data Migration, LLM Cost Tracking, Custom Shortcuts & Command Palette (v2.0.0) / 数据可恢复、目录可搬迁、费用可见、快捷键自定义与命令面板**
+  - **Backup, Restore & Auto-Backup**: v2 backup manifest with SHA-256 & SQLite `quick_check` verification, preview-before-restore with one-click undo, DPAPI re-auth detection across accounts, UI preference mirroring, and default daily automatic database backups (7 retained).
+  - **Safe Data Directory Migration**: Relocate your library to a new folder (online SQLite backup, integrity check, automatic managed-path rebasing, old folder preserved intact) or switch to an existing library directory.
+  - **Per-Route LLM Usage & Cost**: Unified usage tracking across all 7 task routes with OpenAI/DeepSeek prefix cache hit rate, multi-currency (`CNY`/`USD`) user-configured pricing, 30-day trend, top papers by cost, and 365-day retention.
+  - **Customizable Shortcuts & Command Palette (`Ctrl+K`)**: Unified shortcut registry (`Classic` & `Universal Reader` presets, conflict detection, `Ctrl+/` cheat sheet) preserving all legacy defaults; global `Ctrl+K` palette for searching commands, jumping to papers, and `:page` navigation; plus a revamped 12-chapter task-oriented user manual.
 
 - **Large-Scale Bilingual Basic Term Packs & Indexed Search (v1.9.8) / 大规模双语基础词条与本地索引检索**
   - Supports `entryLevel: basic` bilingual term entries with explicit provenance, dual-view signed catalog extension (`market198`), lightweight recommendation index sync without downloading full packs, SQLite `term_search_keys` + FTS5 cursor-paginated search (`/api/terms/search`), summary-mode bootstrap, pure-Python Aho-Corasick matching with legacy regex fallback, per-paper glossary & learning states, and related terms in the mind map drawer.
@@ -84,8 +92,8 @@ Set-Location ..
 .\start.ps1
 ```
 
-### Fast Local Frontend Override (API v1.9.9)
-When modifying only `frontend/` against a matching `1.9.9` backend:
+### Fast Local Frontend Override (API v2.0.0)
+When modifying only `frontend/` against a matching `2.0.0` backend:
 ```powershell
 .\update_frontend.ps1
 ```
@@ -94,7 +102,7 @@ When modifying only `frontend/` against a matching `1.9.9` backend:
 ```powershell
 .\build_desktop.ps1
 ```
-The Windows x64 installer is written to `release\PaperLens-Setup-1.9.9.exe`. Close the previous version before upgrading. See [SOURCE.md](SOURCE.md) for prerequisites, pinned dependencies, source archives and release checks.
+The Windows x64 installer is written to `release\PaperLens-Setup-2.0.0.exe`. Close the previous version before upgrading. See [SOURCE.md](SOURCE.md) for prerequisites, pinned dependencies, source archives and release checks.
 
 More details in [使用说明书.md](./docs/使用说明书.md), [CHANGELOG.md](./docs/CHANGELOG.md), and [SECURITY.md](./SECURITY.md).
 

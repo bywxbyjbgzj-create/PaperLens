@@ -382,6 +382,20 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_ppb_paper_page
                 ON paper_page_bookmarks(paper_id, page_num);
 
+            CREATE TABLE IF NOT EXISTS llm_usage (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              created_at TEXT NOT NULL,            -- UTC ISO8601
+              task_key TEXT NOT NULL,              -- summary / term_l3 / translate / explain / vision_formula / classify / mindmap
+              provider_id TEXT, provider_type TEXT, model TEXT,
+              paper_id TEXT,
+              stream INTEGER NOT NULL DEFAULT 0,
+              prompt_tokens INTEGER, completion_tokens INTEGER,
+              cached_tokens INTEGER, reasoning_tokens INTEGER,
+              usage_source TEXT NOT NULL,          -- reported / none
+              latency_ms INTEGER, ok INTEGER NOT NULL, error_kind TEXT
+            );
+            CREATE INDEX IF NOT EXISTS idx_llm_usage_time ON llm_usage(created_at);
+            CREATE INDEX IF NOT EXISTS idx_llm_usage_task ON llm_usage(task_key, created_at);
             CREATE TABLE IF NOT EXISTS app_settings (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
@@ -898,9 +912,14 @@ def init_db() -> None:
         # Paper learning notes / translation cache: schema + versioned idempotent migration
         _db._ensure_learning_schema(conn)
         _db._migrate_learning_schema_in_conn(conn)
+        conn.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (5, ?)", (_db._iso_now(),))
+        conn.execute("DELETE FROM llm_usage WHERE created_at < strftime('%Y-%m-%dT%H:%M:%S', 'now', '-365 days')")
+
 
         # v1.9.8 search keys / FTS5 backfill (chunked & idempotent)
         term_store.backfill_search_index_in_conn(conn)
+        from ..services.path_rebase import remember
+        remember(conn, _db.DB_PATH.parent)
 
 
 def _extract_demo_text(paper: dict[str, Any]) -> str:
